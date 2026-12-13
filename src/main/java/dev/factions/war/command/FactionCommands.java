@@ -1,0 +1,432 @@
+package dev.factions.war.command;
+
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.factions.war.chronicle.ChronicleEvent;
+import dev.factions.war.economy.Currency;
+import dev.factions.war.economy.TreasuryManager;
+import dev.factions.war.faction.Faction;
+import dev.factions.war.faction.FactionId;
+import dev.factions.war.faction.FactionManager;
+import dev.factions.war.faction.FactionSaveData;
+import dev.factions.war.job.JobType;
+import dev.factions.war.member.MemberProfile;
+import dev.factions.war.member.MembershipAttachments;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Command surface (spec 37). This core build implements the commands that are
+ * fully backed by real data; every subcommand requires permission level 2.
+ */
+public final class FactionCommands {
+
+    private FactionCommands() {
+    }
+
+    public static void register(com.mojang.brigadier.CommandDispatcher<CommandSourceStack> dispatcher) {
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("faction")
+                .requires(src -> src.hasPermission(2));
+
+        root.then(Commands.literal("list").executes(FactionCommands::list));
+        root.then(Commands.literal("info")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> info(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("create")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                                .executes(FactionCommands::create))));
+        root.then(Commands.literal("recruit")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(FactionCommands::recruit)));
+        root.then(Commands.literal("diplomacy")
+                .then(Commands.argument("a", StringArgumentType.string())
+                        .then(Commands.argument("b", StringArgumentType.string())
+                                .executes(ctx -> diplomacy(ctx, StringArgumentType.getString(ctx, "a"), StringArgumentType.getString(ctx, "b"))))));
+        root.then(Commands.literal("war")
+                .then(Commands.argument("a", StringArgumentType.string())
+                        .then(Commands.argument("b", StringArgumentType.string())
+                                .executes(ctx -> war(ctx, StringArgumentType.getString(ctx, "a"), StringArgumentType.getString(ctx, "b"))))));
+        root.then(Commands.literal("peace")
+                .then(Commands.argument("a", StringArgumentType.string())
+                        .then(Commands.argument("b", StringArgumentType.string())
+                                .executes(ctx -> peace(ctx,
+                                        StringArgumentType.getString(ctx, "a"),
+                                        StringArgumentType.getString(ctx, "b"))))));
+        root.then(Commands.literal("treasury")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> treasuryAudit(ctx, StringArgumentType.getString(ctx, "id")))
+                        .then(Commands.literal("link")
+                                .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                        .executes(FactionCommands::treasuryLink)))));
+        root.then(Commands.literal("storage")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> storage(ctx, StringArgumentType.getString(ctx, "id")))
+                        .then(Commands.literal("link")
+                                .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                        .executes(FactionCommands::storageLink)))));
+        root.then(Commands.literal("jobs")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> jobs(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("setjob")
+                .then(Commands.argument("target", net.minecraft.commands.arguments.EntityArgument.entity())
+                        .then(Commands.argument("job", StringArgumentType.string())
+                                .executes(FactionCommands::setjob))));
+        root.then(Commands.literal("npc")
+                .then(Commands.argument("target", net.minecraft.commands.arguments.EntityArgument.entity())
+                        .executes(FactionCommands::npc)));
+        root.then(Commands.literal("chronicle").executes(FactionCommands::chronicle));
+        root.then(Commands.literal("debug").executes(FactionCommands::debug));
+
+        dispatcher.register(root);
+    }
+
+    // --- helpers ------------------------------------------------------------
+
+    private static Faction requireFaction(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = FactionManager.data(ctx.getSource().getServer()).getFaction(id);
+        if (f == null) {
+            ctx.getSource().sendFailure(Component.translatable("commands.factionswar.not_found", id));
+        }
+        return f;
+    }
+
+    private static boolean requireFactions(CommandContext<CommandSourceStack> ctx, String a, String b) {
+        return requireFaction(ctx, a) != null && requireFaction(ctx, b) != null;
+    }
+
+    // --- subcommands --------------------------------------------------------
+
+    private static int list(CommandContext<CommandSourceStack> ctx) {
+        Map<String, Faction> factions = FactionManager.data(ctx.getSource().getServer()).factions();
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.list.header", factions.size()), false);
+        for (Faction f : factions.values()) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.list.entry",
+                    f.id().value(), f.name(), f.members().size()), false);
+        }
+        return factions.size();
+    }
+
+    private static int info(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        BlockPos cap = f.capitalPos();
+        BlockPos tre = f.treasuryPos();
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.info.header",
+                f.name(), f.id().value()), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.info.members",
+                f.members().size()), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.info.leader",
+                f.leader() == null ? "—" : f.leader().toString()), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.info.capital",
+                cap == null ? "—" : cap.toShortString()), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.info.treasury",
+                tre == null ? "—" : tre.toShortString()), false);
+        Map<String, Integer> rel = FactionManager.data(src.getServer())
+                .diplomacy().relationsOf(f.id().value());
+        for (Map.Entry<String, Integer> e : rel.entrySet()) {
+            src.sendSuccess(() -> Component.translatable("commands.factionswar.info.relation",
+                    e.getKey(), e.getValue(),
+                    dev.factions.war.diplomacy.DiplomacyState.of(e.getValue()).name()), false);
+        }
+        return f.members().size();
+    }
+
+    private static int create(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        String id = StringArgumentType.getString(ctx, "id");
+        String name = StringArgumentType.getString(ctx, "name");
+        CommandSourceStack src = ctx.getSource();
+        try {
+            FactionId fid = new FactionId(id);
+            if (FactionManager.data(src.getServer()).getFaction(fid.value()) != null) {
+                src.sendFailure(Component.translatable("commands.factionswar.exists", fid.value()));
+                return 0;
+            }
+            ServerPlayer player = null;
+            try {
+                player = src.getPlayerOrException();
+            } catch (CommandSyntaxException ignored) {
+                // Console-created faction: no leader and no capital position.
+            }
+            ServerLevel level = src.getLevel();
+            Faction faction = FactionManager.createFaction(src.getServer(), fid, name, "", 0xCCCCCC,
+                    player == null ? null : player.getUUID(),
+                    player == null ? null : level.dimension(),
+                    player == null ? null : player.blockPosition());
+            if (player != null) {
+                MembershipAttachments.set(player,
+                        new dev.factions.war.member.FactionMembership(faction.id().value()));
+            }
+            final boolean consoleCreated = player == null;
+            src.sendSuccess(() -> consoleCreated
+                    ? Component.translatable("commands.factionswar.created_console",
+                            faction.name(), faction.id().value())
+                    : Component.translatable("commands.factionswar.created",
+                            faction.name(), faction.id().value()), true);
+            return 1;
+        } catch (IllegalArgumentException ex) {
+            src.sendFailure(Component.translatable("commands.factionswar.bad_id", ex.getMessage()));
+            return 0;
+        }
+    }
+
+    private static int recruit(CommandContext<CommandSourceStack> ctx) {
+        String id = StringArgumentType.getString(ctx, "id");
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        ServerLevel level = src.getLevel();
+        BlockPos center = BlockPos.containing(src.getPosition());
+        List<Entity> nearby = level.getEntitiesOfClass(Entity.class,
+                new AABB(center).inflate(16.0),
+                e -> e instanceof net.minecraft.world.entity.LivingEntity le
+                        && le.isAlive()
+                        && !(le instanceof ServerPlayer));
+        int count = 0;
+        for (Entity e : nearby) {
+            if (e instanceof net.minecraft.world.entity.LivingEntity le) {
+                MembershipAttachments.set(le, new dev.factions.war.member.FactionMembership(f.id().value()));
+                FactionManager.joinFaction(src.getServer(), f, le.getUUID(), null);
+                count++;
+            }
+        }
+        final int n = count;
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.recruited", n, f.name()), true);
+        return n;
+    }
+
+    private static int diplomacy(CommandContext<CommandSourceStack> ctx, String a, String b) {
+        if (!requireFactions(ctx, a, b)) {
+            return 0;
+        }
+        int rel = FactionManager.data(ctx.getSource().getServer()).diplomacy().relation(a, b);
+        dev.factions.war.diplomacy.DiplomacyState state =
+                dev.factions.war.diplomacy.DiplomacyState.of(rel);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.diplomacy", a, b, rel, state.name()), false);
+        return rel;
+    }
+
+    private static int war(CommandContext<CommandSourceStack> ctx, String a, String b) {
+        if (!requireFactions(ctx, a, b) || a.equals(b)) {
+            return 0;
+        }
+        FactionManager.declareWar(ctx.getSource().getServer(),
+                FactionManager.data(ctx.getSource().getServer()).getFaction(a),
+                FactionManager.data(ctx.getSource().getServer()).getFaction(b));
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.war", a, b), true);
+        return 1;
+    }
+
+    private static int peace(CommandContext<CommandSourceStack> ctx, String a, String b) {
+        if (!requireFactions(ctx, a, b) || a.equals(b)) {
+            return 0;
+        }
+        FactionManager.makePeace(ctx.getSource().getServer(),
+                FactionManager.data(ctx.getSource().getServer()).getFaction(a),
+                FactionManager.data(ctx.getSource().getServer()).getFaction(b));
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.peace", a, b), true);
+        return 1;
+    }
+
+    private static int treasuryLink(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        String id = StringArgumentType.getString(ctx, "id");
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        ServerLevel level = ctx.getSource().getLevel();
+        BlockPos pos = net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(ctx, "pos");
+        boolean ok = TreasuryManager.link(ctx.getSource().getServer(), f, level.dimension(), pos);
+        if (ok) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.treasury.linked", f.name(), pos.toShortString()), true);
+            return 1;
+        }
+        ctx.getSource().sendFailure(Component.translatable("commands.factionswar.treasury.not_container"));
+        return 0;
+    }
+
+    private static int treasuryAudit(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        TreasuryManager.Report report = TreasuryManager.audit(ctx.getSource().getServer(), f);
+        if (report == null) {
+            ctx.getSource().sendFailure(Component.translatable(
+                    "commands.factionswar.treasury.unavailable"));
+            return 0;
+        }
+        if (report.isEmpty()) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.treasury.empty"), false);
+            return 0;
+        }
+        for (Map.Entry<Currency, Integer> e : report.itemCounts.entrySet()) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.treasury.entry",
+                    e.getKey().itemId(), e.getValue()), false);
+        }
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.treasury.totals",
+                report.totalGoldMinor, report.totalIronMinor, report.diamonds), false);
+        return report.itemCounts.size();
+    }
+
+    private static int storage(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        FactionSaveData data = FactionManager.data(src.getServer());
+        dev.factions.war.faction.FactionWorldData worldData = data.getOrCreateWorldData(f.id().value());
+        int linked = worldData.storagesIn(src.getLevel().dimension()).size();
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.storage.header",
+                f.name(), linked), false);
+        java.util.Map<String, Integer> counts = dev.factions.war.economy.StorageManager.countItems(
+                src.getServer(), worldData);
+        for (java.util.Map.Entry<String, Integer> e : counts.entrySet()) {
+            src.sendSuccess(() -> Component.translatable("commands.factionswar.jobs.member",
+                    e.getKey(), e.getValue()), false);
+        }
+        return counts.size();
+    }
+
+    private static int npc(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        Entity target = net.minecraft.commands.arguments.EntityArgument.getEntity(ctx, "target");
+        CommandSourceStack src = ctx.getSource();
+        dev.factions.war.sim.NpcBrain brain = dev.factions.war.sim.BrainManager.brainOf(target.getUUID());
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.npc.registered",
+                brain != null), false);
+        if (brain == null) {
+            return 0;
+        }
+        dev.factions.war.work.GatherSession session = brain.session();
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.npc.state",
+                brain.sessionJobDebug(), brain.foodNeed(), brain.carried().size(),
+                session == null ? "-" : session.phase()
+                        + (session.target() == null ? "" : " @ " + session.target().toShortString())), false);
+        return 1;
+    }
+
+    private static int storageLink(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        String id = StringArgumentType.getString(ctx, "id");
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        ServerLevel level = ctx.getSource().getLevel();
+        BlockPos pos = net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(ctx, "pos");
+        boolean ok = dev.factions.war.economy.StorageManager.link(
+                ctx.getSource().getServer(), f, level.dimension(), pos);
+        if (ok) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.storage.linked", f.name(), pos.toShortString()), true);
+            return 1;
+        }
+        ctx.getSource().sendFailure(Component.translatable("commands.factionswar.treasury.not_container"));
+        return 0;
+    }
+
+    private static int jobs(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        FactionSaveData data = FactionManager.data(src.getServer());
+        dev.factions.war.faction.FactionWorldData worldData = data.getOrCreateWorldData(f.id().value());
+        Map<String, Integer> counts = dev.factions.war.economy.StorageManager.countItems(
+                src.getServer(), worldData);
+        final int food = dev.factions.war.job.VacancyModel.FOOD_ITEMS.stream()
+                .mapToInt(item -> counts.getOrDefault(item, 0)).sum();
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.jobs.food", food), false);
+        final int shown = (int) f.members().stream().map(member -> {
+            MemberProfile profile = data.getProfile(member);
+            String profession = profile == null ? "unassigned" : profile.profession();
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.jobs.member", member.toString(), profession), false);
+            return member;
+        }).count();
+        return shown;
+    }
+
+    private static int setjob(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        Entity target = net.minecraft.commands.arguments.EntityArgument.getEntity(ctx, "target");
+        JobType job = JobType.parse(StringArgumentType.getString(ctx, "job"));
+        CommandSourceStack src = ctx.getSource();
+        FactionSaveData data = FactionManager.data(src.getServer());
+        dev.factions.war.member.FactionMembership membership = MembershipAttachments.get(target);
+        if (!membership.present()) {
+            src.sendFailure(Component.translatable("commands.factionswar.setjob.no_membership"));
+            return 0;
+        }
+        MemberProfile profile = data.getOrCreateProfile(target.getUUID(), membership.factionId(),
+                src.getServer().overworld().getGameTime());
+        profile.setProfession(job.id());
+        data.putProfile(target.getUUID(), profile);
+        if (target instanceof net.minecraft.world.entity.LivingEntity le) {
+            dev.factions.war.sim.BrainManager.ensureRegistered(le);
+        }
+        final String factionId = membership.factionId();
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.setjob.done", factionId, job.id()), true);
+        return 1;
+    }
+
+    private static int chronicle(CommandContext<CommandSourceStack> ctx) {
+        List<ChronicleEvent> events = FactionManager.data(ctx.getSource().getServer()).chronicle();
+        int shown = Math.min(events.size(), 25);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.chronicle.header", events.size()), false);
+        for (int i = events.size() - shown; i < events.size(); i++) {
+            ChronicleEvent e = events.get(i);
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.chronicle.entry",
+                    e.gameTime(), e.type(),
+                    String.join(", ", e.participants()), e.place()), false);
+        }
+        return shown;
+    }
+
+    private static int debug(CommandContext<CommandSourceStack> ctx) {
+        FactionSaveData data = FactionManager.data(ctx.getSource().getServer());
+        CommandSourceStack src = ctx.getSource();
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.debug.factions",
+                data.factions().size()), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.debug.profiles",
+                data.profiles().size()), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.debug.chronicle",
+                data.chronicle().size(), data.chronicleLimit()), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.debug.presets",
+                dev.factions.war.faction.FactionDefinitionRegistry.all().size()), false);
+        long attached = data.profiles().keySet().stream()
+                .filter(uuid -> data.getProfile(uuid) != null).count();
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.debug.profiles_ok", attached), false);
+        return 1;
+    }
+}

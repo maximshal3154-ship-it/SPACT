@@ -1,0 +1,112 @@
+package dev.factions.war.sim;
+
+import dev.factions.war.config.FactionsWarConfig;
+import dev.factions.war.job.JobBoard;
+import dev.factions.war.member.MembershipAttachments;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+import javax.annotation.Nullable;
+import java.lang.ref.WeakReference;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Drives NpcBrain instances with a tick budget (spec 34): each brain runs its
+ * decision pass every aiTickInterval ticks (staggered by hash), and the job
+ * board reruns on a slower cadence. Brains are only for living mobs carrying
+ * faction membership; carried drops are re-spawned when an entity goes away.
+ */
+public final class BrainManager {
+
+    private static final Map<UUID, Entry> BRAINS = new ConcurrentHashMap<>();
+    private static long jobBoardCooldown = 0;
+
+    private static final class Entry {
+        final NpcBrain brain;
+        final WeakReference<LivingEntity> entity;
+
+        Entry(NpcBrain brain, LivingEntity entity) {
+            this.brain = brain;
+            this.entity = new WeakReference<>(entity);
+        }
+    }
+
+    private BrainManager() {
+    }
+
+    public static void ensureRegistered(LivingEntity entity) {
+        if (entity.level().isClientSide() || !(entity instanceof Mob)) {
+            return;
+        }
+        if (!MembershipAttachments.get(entity).present()) {
+            return;
+        }
+        BRAINS.computeIfAbsent(entity.getUUID(), id -> new Entry(new NpcBrain(id), entity));
+    }
+
+    public static void unregister(UUID entityId) {
+        BRAINS.remove(entityId);
+    }
+
+    @Nullable
+    public static NpcBrain brainOf(UUID entityId) {
+        Entry e = BRAINS.get(entityId);
+        return e == null ? null : e.brain;
+    }
+
+    public static int brainCount() {
+        return BRAINS.size();
+    }
+
+    @SubscribeEvent
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) {
+            ensureRegistered(living);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        Iterator<Map.Entry<UUID, Entry>> it = BRAINS.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Entry> e = it.next();
+            LivingEntity entity = e.getValue().entity.get();
+            boolean dead = entity == null || entity.isRemoved() || !entity.isAlive();
+            if (dead) {
+                ServerLevel level = entity != null && entity.level() instanceof ServerLevel sl ? sl : null;
+                e.getValue().brain.release(level, entity instanceof Mob mob ? mob : null);
+                it.remove();
+                continue;
+            }
+            NpcBrain brain = e.getValue().brain;
+            brain.tick(server, (Mob) entity);
+        }
+
+        if (--jobBoardCooldown <= 0) {
+            jobBoardCooldown = 200;
+            JobBoard.tick(server);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        for (Entry e : BRAINS.values()) {
+            LivingEntity entity = e.entity.get();
+            if (entity != null && entity.isAlive() && entity.level() instanceof ServerLevel level) {
+                e.brain.release(level, entity instanceof Mob mob ? mob : null);
+            }
+        }
+        BRAINS.clear();
+    }
+}
