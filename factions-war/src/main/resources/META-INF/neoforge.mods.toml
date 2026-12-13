@@ -1,0 +1,29 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+issueTrackerURL="https://example.invalid/factions-war/issues"
+
+[[mods]]
+modId="factionswar"
+version="${file.jarVersion}"
+displayName="Factions War"
+description='''
+Autonomous civilization simulation: factions found settlements, build with real
+blocks, mine real ores, trade real items, wage war and record their history.
+Vanilla content only. Early core build (stages 1-2, partial 6).
+'''
+authors="Factions War Team"
+
+[[dependencies.factionswar]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.factionswar]]
+modId="minecraft"
+type="required"
+versionRange="[1.21,1.22)"
+ordering="NONE"
+side="BOTH"

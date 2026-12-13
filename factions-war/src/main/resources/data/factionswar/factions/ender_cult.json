@@ -1,0 +1,13 @@
+{
+  "id": "ender_cult",
+  "name": "Культ Края",
+  "description": "Загадочное объединение эндерменов.",
+  "color": "101010",
+  "defaultRelations": {
+    "golden_alliance": -30
+  },
+  "mobWeights": {
+    "minecraft:enderman": 90,
+    "minecraft:endermite": 10
+  }
+}

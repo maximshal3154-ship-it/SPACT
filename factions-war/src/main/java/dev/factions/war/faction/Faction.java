@@ -1,0 +1,223 @@
+package dev.factions.war.faction;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.Level;
+
+import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * A faction as persistent data. No new blocks/items are involved anywhere:
+ * capital and treasury are plain world positions, membership is a set of UUIDs
+ * that is mirrored onto vanilla entities through a data attachment.
+ */
+public class Faction {
+    public static final String NBT_ID = "id";
+    public static final String NBT_NAME = "name";
+    public static final String NBT_DESCRIPTION = "desc";
+    public static final String NBT_COLOR = "color";
+    public static final String NBT_LEADER = "leader";
+    public static final String NBT_MEMBERS = "members";
+    public static final String NBT_CAPITAL_DIM = "capDim";
+    public static final String NBT_CAPITAL_POS = "capPos";
+    public static final String NBT_TREASURY_DIM = "treDim";
+    public static final String NBT_TREASURY_POS = "trePos";
+    public static final String NBT_CREATED = "created";
+
+    private final FactionId id;
+    private String name;
+    private String description;
+    private int color;
+
+    @Nullable
+    private UUID leader;
+
+    private final Set<UUID> members = new HashSet<>();
+
+    @Nullable
+    private ResourceKey<Level> capitalDimension;
+    @Nullable
+    private BlockPos capitalPos;
+
+    @Nullable
+    private ResourceKey<Level> treasuryDimension;
+    @Nullable
+    private BlockPos treasuryPos;
+
+    private long createdAt;
+
+    public Faction(FactionId id, String name, String description, int color, long createdAt) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = Objects.requireNonNull(name, "name");
+        this.description = description == null ? "" : description;
+        this.color = color & 0xFFFFFF;
+        this.createdAt = createdAt;
+    }
+
+    public FactionId id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public void setName(String name) {
+        if (name != null && !name.isBlank()) {
+            this.name = name.trim();
+        }
+    }
+
+    public String description() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description == null ? "" : description;
+    }
+
+    public int color() {
+        return color;
+    }
+
+    public void setColor(int color) {
+        this.color = color & 0xFFFFFF;
+    }
+
+    @Nullable
+    public UUID leader() {
+        return leader;
+    }
+
+    public void setLeader(@Nullable UUID leader) {
+        this.leader = leader;
+    }
+
+    public Set<UUID> members() {
+        return Collections.unmodifiableSet(members);
+    }
+
+    public boolean isMember(UUID uuid) {
+        return members.contains(uuid);
+    }
+
+    public void addMember(UUID uuid) {
+        members.add(uuid);
+    }
+
+    public boolean removeMember(UUID uuid) {
+        boolean removed = members.remove(uuid);
+        if (removed && leader != null && leader.equals(uuid)) {
+            leader = null;
+        }
+        return removed;
+    }
+
+    @Nullable
+    public ResourceKey<Level> capitalDimension() {
+        return capitalDimension;
+    }
+
+    @Nullable
+    public BlockPos capitalPos() {
+        return capitalPos;
+    }
+
+    public void setCapital(@Nullable ResourceKey<Level> dimension, @Nullable BlockPos pos) {
+        this.capitalDimension = dimension;
+        this.capitalPos = pos;
+    }
+
+    @Nullable
+    public ResourceKey<Level> treasuryDimension() {
+        return treasuryDimension;
+    }
+
+    @Nullable
+    public BlockPos treasuryPos() {
+        return treasuryPos;
+    }
+
+    public void setTreasury(@Nullable ResourceKey<Level> dimension, @Nullable BlockPos pos) {
+        this.treasuryDimension = dimension;
+        this.treasuryPos = pos;
+    }
+
+    public long createdAt() {
+        return createdAt;
+    }
+
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putString(NBT_ID, id.value());
+        tag.putString(NBT_NAME, name);
+        tag.putString(NBT_DESCRIPTION, description);
+        tag.putInt(NBT_COLOR, color);
+        if (leader != null) {
+            tag.putUUID(NBT_LEADER, leader);
+        }
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (UUID m : members) {
+            CompoundTag mt = new CompoundTag();
+            mt.putUUID("u", m);
+            list.add(mt);
+        }
+        tag.put(NBT_MEMBERS, list);
+        if (capitalDimension != null && capitalPos != null) {
+            tag.putString(NBT_CAPITAL_DIM, capitalDimension.location().toString());
+            tag.putLong(NBT_CAPITAL_POS, capitalPos.asLong());
+        }
+        if (treasuryDimension != null && treasuryPos != null) {
+            tag.putString(NBT_TREASURY_DIM, treasuryDimension.location().toString());
+            tag.putLong(NBT_TREASURY_POS, treasuryPos.asLong());
+        }
+        tag.putLong(NBT_CREATED, createdAt);
+        return tag;
+    }
+
+    @Nullable
+    public static Faction load(CompoundTag tag, HolderLookup.Provider registries) {
+        if (!tag.contains(NBT_ID) || !tag.contains(NBT_NAME)) {
+            return null;
+        }
+        try {
+            Faction f = new Faction(
+                    new FactionId(tag.getString(NBT_ID)),
+                    tag.getString(NBT_NAME),
+                    tag.contains(NBT_DESCRIPTION) ? tag.getString(NBT_DESCRIPTION) : "",
+                    tag.getInt(NBT_COLOR),
+                    tag.contains(NBT_CREATED) ? tag.getLong(NBT_CREATED) : 0L);
+            if (tag.hasUUID(NBT_LEADER)) {
+                f.leader = tag.getUUID(NBT_LEADER);
+            }
+            if (tag.contains(NBT_MEMBERS)) {
+                net.minecraft.nbt.ListTag list = tag.getList(NBT_MEMBERS, CompoundTag.TAG_COMPOUND);
+                for (int i = 0; i < list.size(); i++) {
+                    CompoundTag mt = list.getCompound(i);
+                    if (mt.hasUUID("u")) {
+                        f.members.add(mt.getUUID("u"));
+                    }
+                }
+            }
+            if (tag.contains(NBT_CAPITAL_DIM)) {
+                f.capitalDimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(tag.getString(NBT_CAPITAL_DIM)));
+                f.capitalPos = BlockPos.of(tag.getLong(NBT_CAPITAL_POS));
+            }
+            if (tag.contains(NBT_TREASURY_DIM)) {
+                f.treasuryDimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(tag.getString(NBT_TREASURY_DIM)));
+                f.treasuryPos = BlockPos.of(tag.getLong(NBT_TREASURY_POS));
+            }
+            return f;
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+}

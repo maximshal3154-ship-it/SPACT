@@ -1,0 +1,14 @@
+{
+  "id": "golden_alliance",
+  "name": "Золотой Альянс",
+  "description": "Пиглины и брутальные пиглины, обожающие золото.",
+  "color": "D9A422",
+  "defaultRelations": {
+    "ender_cult": -30
+  },
+  "mobWeights": {
+    "minecraft:piglin": 60,
+    "minecraft:piglin_brute": 20,
+    "minecraft:hoglin": 20
+  }
+}

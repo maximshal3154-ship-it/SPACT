@@ -1,0 +1,15 @@
+{
+  "id": "villager_union",
+  "name": "Союз Деревень",
+  "description": "Объединение жителей, защищаемое железными големами.",
+  "color": "8A6E4B",
+  "defaultRelations": {
+    "bone_kingdom": -60,
+    "raider_guild": -80
+  },
+  "mobWeights": {
+    "minecraft:villager": 80,
+    "minecraft:iron_golem": 10,
+    "minecraft:cat": 10
+  }
+}

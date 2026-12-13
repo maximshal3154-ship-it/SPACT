@@ -1,0 +1,11 @@
+{
+  "id": "independent_clan",
+  "name": "Клан Независимых",
+  "description": "Свободные жители, которые могут присоединяться к государствам или основывать новые.",
+  "color": "6E8B6E",
+  "defaultRelations": {},
+  "mobWeights": {
+    "minecraft:villager": 90,
+    "minecraft:iron_golem": 10
+  }
+}

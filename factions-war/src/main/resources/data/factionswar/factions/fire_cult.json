@@ -1,0 +1,15 @@
+{
+  "id": "fire_cult",
+  "name": "Огненный Культ",
+  "description": "Служители Незера из огненных существ.",
+  "color": "C24B22",
+  "defaultRelations": {
+    "golden_alliance": 10
+  },
+  "mobWeights": {
+    "minecraft:blaze": 40,
+    "minecraft:magma_cube": 30,
+    "minecraft:zombified_piglin": 20,
+    "minecraft:wither_skeleton": 10
+  }
+}

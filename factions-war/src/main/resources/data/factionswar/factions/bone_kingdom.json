@@ -1,0 +1,16 @@
+{
+  "id": "bone_kingdom",
+  "name": "Королевство Костей",
+  "description": "Государство нежити: зомби, скелеты и утопленники под единой властью.",
+  "color": "3B6E4F",
+  "defaultRelations": {
+    "villager_union": -60,
+    "raider_guild": 20
+  },
+  "mobWeights": {
+    "minecraft:zombie": 40,
+    "minecraft:skeleton": 35,
+    "minecraft:drowned": 15,
+    "minecraft:husk": 10
+  }
+}

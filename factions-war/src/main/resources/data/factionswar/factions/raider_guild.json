@@ -1,0 +1,18 @@
+{
+  "id": "raider_guild",
+  "name": "Гильдия Налётчиков",
+  "description": "Разбойники, поборники и заклинатели, живущие набегами.",
+  "color": "5D4A3A",
+  "defaultRelations": {
+    "villager_union": -80,
+    "bone_kingdom": 20
+  },
+  "mobWeights": {
+    "minecraft:pillager": 40,
+    "minecraft:vindicator": 25,
+    "minecraft:evoker": 5,
+    "minecraft:ravager": 5,
+    "minecraft:vex": 15,
+    "minecraft:witch": 10
+  }
+}
