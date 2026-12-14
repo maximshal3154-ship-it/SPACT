@@ -38,7 +38,7 @@ import java.util.function.Predicate;
  * One instance is a small state machine ticking with the NPC brain (every
  * aiTickInterval ticks); navigation runs continuously between ticks.
  */
-public class GatherSession {
+public class GatherSession implements WorkSession {
 
     public enum ToolKind { NONE, PICKAXE, AXE }
 
@@ -77,6 +77,17 @@ public class GatherSession {
 
     @Nullable
     public BlockPos target() {
+        return target;
+    }
+
+    @Override
+    public String phaseDebug() {
+        return phase.toString();
+    }
+
+    @Override
+    @Nullable
+    public BlockPos targetDebug() {
         return target;
     }
 
@@ -397,19 +408,43 @@ public class GatherSession {
             mob.getNavigation().moveTo(storage.getX() + 0.5, storage.getY(), storage.getZ() + 0.5, 1.1);
             if (++stuckTicks >= 6) {
                 stuckTicks = 0;
-                GatherSession.dropCarried(level, mob, carried);
+                GatherSession.dropGoods(level, mob, carried);
                 phase = Phase.IDLE;
             }
             return;
         }
         stuckTicks = 0;
-        if (level.getBlockEntity(storage) instanceof Container) {
-            List<ItemStack> leftovers = StorageManager.deposit(server, worldData,
-                    level.dimension(), mob.blockPosition(), carried);
-            carried.clear();
-            carried.addAll(leftovers);
-        }
+        deliverCarried(server, level, mob, carried, worldData);
         phase = Phase.SCAN;
+    }
+
+    /**
+     * Deposits carried goods into the nearest faction storage. Faction currency
+     * stays in the worker's pocket (wages circulate, spec 8.5).
+     */
+    public static void deliverCarried(MinecraftServer server, ServerLevel level, Mob mob,
+                                      List<ItemStack> carried, FactionWorldData worldData) {
+        if (carried.isEmpty()) {
+            return;
+        }
+        BlockPos storage = worldData.nearestStorage(level.dimension(), mob.blockPosition());
+        if (storage == null || !(level.getBlockEntity(storage) instanceof Container)) {
+            return;
+        }
+        List<ItemStack> goods = new java.util.ArrayList<>();
+        List<ItemStack> pocket = new java.util.ArrayList<>();
+        for (ItemStack s : carried) {
+            if (isCurrency(s)) {
+                pocket.add(s);
+            } else {
+                goods.add(s);
+            }
+        }
+        List<ItemStack> leftovers = StorageManager.deposit(server, worldData,
+                level.dimension(), mob.blockPosition(), goods);
+        carried.clear();
+        carried.addAll(pocket);
+        carried.addAll(leftovers);
     }
 
     private void doIdle(Mob mob) {
@@ -463,5 +498,26 @@ public class GatherSession {
             }
         }
         carried.clear();
+    }
+
+    /** True when the stack is faction currency (wage/market item, spec 8.1). */
+    public static boolean isCurrency(ItemStack stack) {
+        String id = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                .getKey(stack.getItem()).toString();
+        return id.equals(FactionsWarConfig.WAGE_ITEM.get())
+                || id.equals(FactionsWarConfig.FOOD_PRICE_ITEM.get());
+    }
+
+    /** Drops only gathered goods; currency stays in the worker's pocket. */
+    public static void dropGoods(ServerLevel level, Mob mob, List<ItemStack> carried) {
+        java.util.Iterator<ItemStack> it = carried.iterator();
+        while (it.hasNext()) {
+            ItemStack stack = it.next();
+            if (!stack.isEmpty() && !isCurrency(stack)) {
+                level.addFreshEntity(new ItemEntity(level,
+                        mob.getX(), mob.getY() + 0.5, mob.getZ(), stack));
+                it.remove();
+            }
+        }
     }
 }

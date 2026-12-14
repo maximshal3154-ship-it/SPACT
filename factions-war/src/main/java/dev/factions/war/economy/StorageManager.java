@@ -71,18 +71,11 @@ public final class StorageManager {
         return counts;
     }
 
-    /** Withdraws up to {@code max} items matching the filter from the nearest loaded storage. */
+    /** Withdraws up to {@code max} items matching the filter from one specific loaded container. */
     @Nullable
-    public static ItemStack withdraw(MinecraftServer server, FactionWorldData worldData,
-                                     ResourceKey<net.minecraft.world.level.Level> dim, BlockPos near,
-                                     Predicate<ItemStack> filter, int max) {
-        BlockPos bestStorage = worldData.nearestStorage(dim, near);
-        if (bestStorage == null) {
-            return null;
-        }
-        ServerLevel level = server.getLevel(dim);
-        if (level == null || !level.isLoaded(bestStorage)
-                || !(level.getBlockEntity(bestStorage) instanceof Container container)) {
+    public static ItemStack withdrawFrom(ServerLevel level, BlockPos pos,
+                                         Predicate<ItemStack> filter, int max) {
+        if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof Container container)) {
             return null;
         }
         for (int i = 0; i < container.getContainerSize(); i++) {
@@ -99,19 +92,54 @@ public final class StorageManager {
         return null;
     }
 
-    /** Inserts stacks into the nearest storage; returns items that did not fit. */
+    /**
+     * Withdraws up to {@code max} items matching the filter, trying linked
+     * storages nearest first so one full/empty chest cannot starve a job.
+     */
+    @Nullable
+    public static ItemStack withdraw(MinecraftServer server, FactionWorldData worldData,
+                                     ResourceKey<net.minecraft.world.level.Level> dim, BlockPos near,
+                                     Predicate<ItemStack> filter, int max) {
+        ServerLevel level = server.getLevel(dim);
+        if (level == null) {
+            return null;
+        }
+        List<BlockPos> storages = new ArrayList<>(worldData.storagesIn(dim));
+        storages.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(near)));
+        for (BlockPos pos : storages) {
+            ItemStack taken = withdrawFrom(level, pos, filter, max);
+            if (taken != null) {
+                return taken;
+            }
+        }
+        return null;
+    }
+
+    /** Inserts stacks into the nearest storage with room; returns items that did not fit. */
     public static List<ItemStack> deposit(MinecraftServer server, FactionWorldData worldData,
                                           ResourceKey<net.minecraft.world.level.Level> dim, BlockPos near,
                                           List<ItemStack> stacks) {
-        List<ItemStack> leftovers = new ArrayList<>();
-        BlockPos bestStorage = worldData.nearestStorage(dim, near);
-        if (bestStorage == null) {
-            leftovers.addAll(stacks);
+        List<ItemStack> leftovers = new ArrayList<>(stacks);
+        ServerLevel level = server.getLevel(dim);
+        if (level == null) {
             return leftovers;
         }
-        ServerLevel level = server.getLevel(dim);
-        if (level == null || !level.isLoaded(bestStorage)
-                || !(level.getBlockEntity(bestStorage) instanceof Container container)) {
+        List<BlockPos> storages = new ArrayList<>(worldData.storagesIn(dim));
+        storages.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(near)));
+        for (BlockPos pos : storages) {
+            if (leftovers.isEmpty()) {
+                break;
+            }
+            leftovers = depositInto(level, pos, leftovers);
+        }
+        return leftovers;
+    }
+
+    /** Inserts stacks into one specific loaded container; returns items that did not fit. */
+    public static List<ItemStack> depositInto(ServerLevel level, BlockPos pos,
+                                              List<ItemStack> stacks) {
+        List<ItemStack> leftovers = new ArrayList<>();
+        if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof Container container)) {
             leftovers.addAll(stacks);
             return leftovers;
         }

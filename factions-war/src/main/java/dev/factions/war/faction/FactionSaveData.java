@@ -36,7 +36,7 @@ public class FactionSaveData extends SavedData {
         return worldData.computeIfAbsent(factionId, k -> {
             setDirty();
             return new FactionWorldData();
-        });
+        }).withDirtyHook(this::setDirty);
     }
 
     @Nullable
@@ -187,7 +187,8 @@ public class FactionSaveData extends SavedData {
         if (tag.contains("worldData")) {
             CompoundTag wd = tag.getCompound("worldData");
             for (String key : wd.getAllKeys()) {
-                data.worldData.put(key, FactionWorldData.load(wd.getCompound(key), registries));
+                data.worldData.put(key, FactionWorldData.load(wd.getCompound(key), registries)
+                        .withDirtyHook(data::setDirty));
             }
         }
         if (tag.contains("chronicle")) {

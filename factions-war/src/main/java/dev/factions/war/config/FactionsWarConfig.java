@@ -42,9 +42,117 @@ public final class FactionsWarConfig {
     public static final ModConfigSpec.IntValue MAX_BUILD_PROJECTS = BUILDER
             .defineInRange("maxActiveBuildProjects", 8, 0, 128);
 
+    public static final ModConfigSpec.BooleanValue CONSTRUCTION_ENABLED = BUILDER
+            .comment("Builders physically raise blueprints (town hall, castle) from real stored blocks.")
+            .define("constructionEnabled", true);
+
     public static final ModConfigSpec.IntValue PATHFIND_NODE_BUDGET = BUILDER
             .comment("Max pathfinding nodes per search (spec 34).")
             .defineInRange("pathfindNodeBudget", 4096, 64, 262144);
+
+    public static final ModConfigSpec.BooleanValue POPULATION_GROWTH_ENABLED = BUILDER
+            .comment("Enable natural population growth (spawns existing vanilla mobs from the faction preset).")
+            .define("populationGrowthEnabled", true);
+
+    public static final ModConfigSpec.IntValue POPULATION_GROWTH_INTERVAL = BUILDER
+            .comment("Ticks between population growth passes for every faction.")
+            .defineInRange("populationGrowthIntervalTicks", 6000, 20, 1728000);
+
+    public static final ModConfigSpec.IntValue POPULATION_GROWTH_FOOD_COST = BUILDER
+            .comment("Food items physically withdrawn from faction storages per newborn.")
+            .defineInRange("populationGrowthFoodCost", 3, 1, 64);
+
+    public static final ModConfigSpec.IntValue POPULATION_GROWTH_MAX_BIRTHS = BUILDER
+            .comment("Max newborns per faction per growth pass.")
+            .defineInRange("populationGrowthMaxBirths", 1, 1, 16);
+
+    public static final ModConfigSpec.IntValue POPULATION_CAP = BUILDER
+            .comment("Max NPC members per faction; natural growth stops at this size.")
+            .defineInRange("populationCap", 24, 2, 512);
+
+    public static final ModConfigSpec.BooleanValue POPULATION_GROWTH_REQUIRES_HOUSING = BUILDER
+            .comment("Growth requires a free vanilla bed near faction storage; the newborn claims it as housing.")
+            .define("populationGrowthRequiresHousing", true);
+
+    public static final ModConfigSpec.IntValue HOUSING_SCAN_RADIUS = BUILDER
+            .comment("Horizontal radius (blocks) scanned around a storage for free beds.")
+            .defineInRange("housingScanRadius", 16, 4, 64);
+
+    public static final ModConfigSpec.BooleanValue WAGES_ENABLED = BUILDER
+            .comment("Pay wages from real faction storages to working NPCs (stage 6).")
+            .define("wagesEnabled", true);
+
+    public static final ModConfigSpec.IntValue WAGE_INTERVAL = BUILDER
+            .comment("Ticks between wage payouts for every faction.")
+            .defineInRange("wageIntervalTicks", 6000, 20, 1728000);
+
+    public static final ModConfigSpec.ConfigValue<String> WAGE_ITEM = BUILDER
+            .comment("Vanilla item id used as currency for wages.")
+            .define("wageItem", "minecraft:iron_nugget");
+
+    public static final ModConfigSpec.IntValue WAGE_COUNT = BUILDER
+            .comment("Wage items paid per working NPC per payout.")
+            .defineInRange("wageCount", 1, 1, 64);
+
+    public static final ModConfigSpec.ConfigValue<String> FOOD_PRICE_ITEM = BUILDER
+            .comment("Vanilla item id NPCs pay for food at the market (a faction storage).")
+            .define("foodPriceItem", "minecraft:iron_nugget");
+
+    public static final ModConfigSpec.IntValue FOOD_PRICE_TARGET_STOCK = BUILDER
+            .comment("Per-good stock level considered comfortable; below it prices rise.")
+            .defineInRange("foodPriceTargetStock", 8, 0, 1024);
+
+    public static final ModConfigSpec.IntValue FOOD_PRICE_SCARCITY_STEP = BUILDER
+            .comment("Currency items added to the price per missing unit below the target stock.")
+            .defineInRange("foodPriceScarcityStep", 1, 0, 64);
+
+    public static final ModConfigSpec.BooleanValue FAMILIES_ENABLED = BUILDER
+            .comment("Unpaired adult members who meet form families; births go into families with room.")
+            .define("familiesEnabled", true);
+
+    public static final ModConfigSpec.IntValue FAMILY_PAIR_RADIUS = BUILDER
+            .comment("Two unpaired members form a family when both entities are within this radius.")
+            .defineInRange("familyPairRadius", 16, 4, 128);
+
+    public static final ModConfigSpec.IntValue FAMILY_MAX_CHILDREN = BUILDER
+            .comment("Upper bound of planned children per family (actual target is random 1..N).")
+            .defineInRange("familyMaxChildren", 4, 1, 8);
+
+    public static final ModConfigSpec.IntValue BUSINESS_PAYDAY_LIMIT = BUILDER
+            .comment("Max currency items a business owner withdraws from their shop per payday.")
+            .defineInRange("businessPaydayLimit", 16, 1, 256);
+
+    public static final ModConfigSpec.IntValue WAGE_EVENING_TICKS = BUILDER
+            .comment("Day time (0..24000) when wages are paid; -1 switches back to interval mode.")
+            .defineInRange("wageEveningTicks", 11000, -1, 24000);
+
+    public static final ModConfigSpec.IntValue TAX_RATE_PERCENT = BUILDER
+            .comment("Percent of wages and business revenue paid into the treasury as real items.")
+            .defineInRange("taxRatePercent", 10, 0, 50);
+
+    public static final ModConfigSpec.ConfigValue<String> MEAL_TIMES = BUILDER
+            .comment("Comma-separated day times when NPCs eat and buy food (2-3 meals a day).")
+            .define("mealTimes", "6000,13000,19000");
+
+    public static final ModConfigSpec.BooleanValue KITCHENS_ENABLED = BUILDER
+            .comment("Families cook raw food in a real furnace near their home and eat the result.")
+            .define("kitchensEnabled", true);
+
+    public static final ModConfigSpec.BooleanValue SETTLEMENT_CHUNKS_ENABLED = BUILDER
+            .comment("Keep settlement chunks ticking while a member is there and a player is nearby.")
+            .define("settlementChunkLoadingEnabled", true);
+
+    public static final ModConfigSpec.IntValue SETTLEMENT_PLAYER_RADIUS = BUILDER
+            .comment("Settlement chunks load only while a player is within this radius of the settlement.")
+            .defineInRange("settlementPlayerRadius", 128, 32, 512);
+
+    public static final ModConfigSpec.IntValue SETTLEMENT_NPC_RADIUS = BUILDER
+            .comment("A faction member within this radius of the settlement anchor keeps it loaded.")
+            .defineInRange("settlementNpcRadius", 64, 16, 256);
+
+    public static final ModConfigSpec.IntValue EXCHANGE_BASE_RATE = BUILDER
+            .comment("Base exchange rate: iron nuggets paid per one gold nugget at equal reserves.")
+            .defineInRange("exchangeBaseRate", 3, 1, 9);
 
     public static final ModConfigSpec.IntValue CHRONICLE_LIMIT = BUILDER
             .comment("Max stored chronicle events per world.")

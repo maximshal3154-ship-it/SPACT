@@ -17,6 +17,7 @@ public class MemberProfile {
 
     private String factionId = "";
     private String profession = "unassigned";
+    private String name = "";
     private final Map<String, Integer> skills = new HashMap<>();
     private final Map<String, Integer> traits = new HashMap<>();
     private long joinedAt;
@@ -46,6 +47,15 @@ public class MemberProfile {
     @Nullable
     public String factionId() {
         return factionId.isEmpty() ? null : factionId;
+    }
+
+    /** Personal name (spec 22); may be blank until {@code NpcNames.ensure} runs. */
+    public String name() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name == null ? "" : name;
     }
 
     public String profession() {
@@ -85,6 +95,7 @@ public class MemberProfile {
         CompoundTag tag = new CompoundTag();
         tag.putString("faction", factionId);
         tag.putString("profession", profession);
+        tag.putString("name", name);
         CompoundTag sk = new CompoundTag();
         skills.forEach(sk::putInt);
         tag.put("skills", sk);
@@ -101,6 +112,7 @@ public class MemberProfile {
                 tag.getString("faction"),
                 tag.getString("profession"),
                 tag.getLong("joined"));
+        p.setName(tag.getString("name"));
         if (tag.contains("skills")) {
             CompoundTag sk = tag.getCompound("skills");
             for (String k : sk.getAllKeys()) {

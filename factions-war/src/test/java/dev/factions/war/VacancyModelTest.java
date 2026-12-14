@@ -76,4 +76,47 @@ class VacancyModelTest {
                 counts("minecraft:dirt", 100), 0, Map.of());
         assertEquals(0, want.values().stream().mapToInt(Integer::intValue).sum());
     }
+
+    @Test
+    void rawMetalStockWantsSmith() {
+        Map<JobType, Integer> want = VacancyModel.computeVacancies(
+                counts("minecraft:bread", 64, "minecraft:raw_iron", 5), 3, Map.of());
+        org.junit.jupiter.api.Assertions.assertEquals(1, want.getOrDefault(JobType.SMITH, 0));
+    }
+
+    @Test
+    void noRawMetalNeedsNoSmith() {
+        Map<JobType, Integer> want = VacancyModel.computeVacancies(
+                counts("minecraft:bread", 64, "minecraft:iron_ingot", 5), 3, Map.of());
+        org.junit.jupiter.api.Assertions.assertEquals(0, want.getOrDefault(JobType.SMITH, 0));
+    }
+
+    @Test
+    void activeSiteCreatesBuilderVacancy() {
+        Map<JobType, Integer> want = VacancyModel.computeVacancies(
+                counts("minecraft:bread", 64, "minecraft:oak_planks", 200), 4, Map.of(), 1);
+        assertEquals(1, want.getOrDefault(JobType.BUILDER, 0));
+    }
+
+    @Test
+    void builderVacancyCappedAtTwoPerSite() {
+        Map<JobType, Integer> want = VacancyModel.computeVacancies(
+                counts("minecraft:bread", 64, "minecraft:oak_planks", 200), 6, Map.of(), 5);
+        assertEquals(2, want.getOrDefault(JobType.BUILDER, 0));
+    }
+
+    @Test
+    void noSitesNoBuilders() {
+        Map<JobType, Integer> want = VacancyModel.computeVacancies(
+                counts("minecraft:bread", 64, "minecraft:oak_planks", 200), 4, Map.of(), 0);
+        assertEquals(0, want.getOrDefault(JobType.BUILDER, 0));
+    }
+
+    @Test
+    void legacyThreeArgOverloadStillWorks() {
+        Map<JobType, Integer> want = VacancyModel.computeVacancies(
+                counts("minecraft:bread", 64), 3, Map.of());
+        assertEquals(1, want.getOrDefault(JobType.MINER, 0));
+        assertEquals(0, want.getOrDefault(JobType.BUILDER, 0));
+    }
 }

@@ -34,6 +34,9 @@ public final class VacancyModel {
             "minecraft:raw_copper", "minecraft:copper_ingot", "minecraft:raw_gold",
             "minecraft:gold_ingot", "minecraft:gold_nugget", "minecraft:coal");
 
+    public static final Set<String> RAW_METAL_ITEMS = Set.of(
+            "minecraft:raw_iron", "minecraft:raw_gold", "minecraft:raw_copper");
+
     private VacancyModel() {
     }
 
@@ -54,6 +57,17 @@ public final class VacancyModel {
     public static Map<JobType, Integer> computeVacancies(Map<String, Integer> counts,
                                                          int population,
                                                          Map<JobType, Integer> current) {
+        return computeVacancies(counts, population, current, 0);
+    }
+
+    /**
+     * Same model with an explicit number of active construction sites: each
+     * site makes up to 2 builder vacancies (spec 11.2, building brigades).
+     */
+    public static Map<JobType, Integer> computeVacancies(Map<String, Integer> counts,
+                                                         int population,
+                                                         Map<JobType, Integer> current,
+                                                         int builderSlots) {
         int pop = Math.max(0, population);
         Map<JobType, Integer> want = new java.util.EnumMap<>(JobType.class);
 
@@ -71,6 +85,15 @@ public final class VacancyModel {
         int metal = sum(counts, METAL_ITEMS);
         if (metal < 32) {
             want.put(JobType.MINER, 1);
+        }
+
+        int rawMetal = sum(counts, RAW_METAL_ITEMS);
+        if (rawMetal >= 4) {
+            want.put(JobType.SMITH, 1);
+        }
+
+        if (builderSlots > 0) {
+            want.put(JobType.BUILDER, Math.min(2, builderSlots));
         }
 
         Map<JobType, Integer> toAssign = new java.util.EnumMap<>(JobType.class);

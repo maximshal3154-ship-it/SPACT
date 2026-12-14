@@ -26,6 +26,10 @@ public record ChronicleEvent(
     public static final String TYPE_TREASURY = "treasury";
     public static final String TYPE_STORAGE = "storage";
     public static final String TYPE_MEMBERSHIP = "membership";
+    public static final String TYPE_POPULATION = "population";
+    public static final String TYPE_FAMILY = "family";
+    public static final String TYPE_BUSINESS = "business";
+    public static final String TYPE_BUILDING = "building";
 
     public ChronicleEvent {
         participants = participants == null

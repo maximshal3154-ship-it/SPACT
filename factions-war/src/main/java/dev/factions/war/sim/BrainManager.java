@@ -30,6 +30,11 @@ public final class BrainManager {
 
     private static final Map<UUID, Entry> BRAINS = new ConcurrentHashMap<>();
     private static long jobBoardCooldown = 0;
+    private static long populationCooldown = 0;
+    private static long wageCooldown = 1;
+    private static long kitchenCooldown = 1;
+    private static long settlementCooldown = 1;
+    private static long constructionCooldown = 1;
 
     private static final class Entry {
         final NpcBrain brain;
@@ -68,6 +73,15 @@ public final class BrainManager {
         return BRAINS.size();
     }
 
+    /** Snapshot of all live brains (for chunk loading and admin passes). */
+    public static java.util.List<NpcBrain> brains() {
+        java.util.List<NpcBrain> out = new java.util.ArrayList<>(BRAINS.size());
+        for (Entry e : BRAINS.values()) {
+            out.add(e.brain);
+        }
+        return out;
+    }
+
     @SubscribeEvent
     public static void onEntityJoin(EntityJoinLevelEvent event) {
         if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living) {
@@ -96,6 +110,34 @@ public final class BrainManager {
         if (--jobBoardCooldown <= 0) {
             jobBoardCooldown = 200;
             JobBoard.tick(server);
+        }
+
+        if (--populationCooldown <= 0) {
+            populationCooldown = Math.max(20, FactionsWarConfig.POPULATION_GROWTH_INTERVAL.get());
+            dev.factions.war.population.PopulationManager.tick(server);
+            dev.factions.war.family.FamilyManager.tick(server);
+        }
+
+        if (--wageCooldown <= 0) {
+            boolean paid = dev.factions.war.economy.WageManager.tick(server);
+            wageCooldown = FactionsWarConfig.WAGE_EVENING_TICKS.get() >= 0
+                    ? (paid ? 200 : 100)
+                    : Math.max(20, FactionsWarConfig.WAGE_INTERVAL.get());
+        }
+
+        if (--kitchenCooldown <= 0) {
+            kitchenCooldown = 100;
+            dev.factions.war.family.KitchenManager.tick(server);
+        }
+
+        if (--settlementCooldown <= 0) {
+            settlementCooldown = 200;
+            dev.factions.war.sim.SettlementChunkManager.tick(server);
+        }
+
+        if (--constructionCooldown <= 0) {
+            constructionCooldown = 200;
+            dev.factions.war.build.ConstructionManager.tick(server);
         }
     }
 

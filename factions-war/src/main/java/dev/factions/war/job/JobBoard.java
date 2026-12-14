@@ -52,7 +52,8 @@ public final class JobBoard {
         dev.factions.war.faction.FactionWorldData worldData =
                 data.getOrCreateWorldData(faction.id().value());
         Map<String, Integer> counts = StorageManager.countItems(server, worldData);
-        Map<JobType, Integer> vacancies = VacancyModel.computeVacancies(counts, npcMembers, current);
+        Map<JobType, Integer> vacancies = VacancyModel.computeVacancies(counts, npcMembers, current,
+                dev.factions.war.build.ConstructionManager.activeSiteCount(worldData));
 
         for (Map.Entry<JobType, Integer> e : vacancies.entrySet()) {
             int slots = e.getValue();
@@ -87,6 +88,7 @@ public final class JobBoard {
             case MINER -> p.skill(MemberProfile.SKILL_MINING);
             case FARMER -> p.skill("farming");
             case LUMBERJACK -> p.skill("woodcutting");
+            case BUILDER -> p.skill("building");
             default -> 0;
         };
     }
