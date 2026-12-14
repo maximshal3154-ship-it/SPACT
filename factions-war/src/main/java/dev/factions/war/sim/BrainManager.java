@@ -30,6 +30,8 @@ public final class BrainManager {
 
     private static final Map<UUID, Entry> BRAINS = new ConcurrentHashMap<>();
     private static long jobBoardCooldown = 0;
+    private static long populationCooldown = 0;
+    private static long wageCooldown = 1;
 
     private static final class Entry {
         final NpcBrain brain;
@@ -96,6 +98,16 @@ public final class BrainManager {
         if (--jobBoardCooldown <= 0) {
             jobBoardCooldown = 200;
             JobBoard.tick(server);
+        }
+
+        if (--populationCooldown <= 0) {
+            populationCooldown = Math.max(20, FactionsWarConfig.POPULATION_GROWTH_INTERVAL.get());
+            dev.factions.war.population.PopulationManager.tick(server);
+        }
+
+        if (--wageCooldown <= 0) {
+            wageCooldown = Math.max(20, FactionsWarConfig.WAGE_INTERVAL.get());
+            dev.factions.war.economy.WageManager.tick(server);
         }
     }
 

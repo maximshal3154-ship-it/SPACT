@@ -42,5 +42,6 @@
   "faction.storage_linked": "A storage container was registered",
   "commands.factionswar.storage.header": "Linked storages of %s in this dimension: %s",
   "commands.factionswar.npc.registered": "Brain registered: %s",
-  "commands.factionswar.npc.state": "Job: %s | foodNeed: %s | carried stacks: %s | session: %s"
+  "commands.factionswar.npc.state": "Job: %s | foodNeed: %s | carried stacks: %s | session: %s",
+  "faction.population_growth": "A child was born: new %s member appeared"
 }

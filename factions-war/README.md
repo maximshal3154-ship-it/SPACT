@@ -64,6 +64,19 @@
 /faction debug                       — диагностика
 ```
 
+## Население и экономика NPC (этапы 6–7, базово)
+
+- **Естественный прирост**: если у фракции ≥2 NPC-членов, на складе есть запас еды и свободная
+  ванильная кровать рядом со складом, каждые `populationGrowthIntervalTicks` рождается новый член —
+  ванильное существо по весам `mobWeights` пресета. Рождение физически потребляет
+  `populationGrowthFoodCost` еды со склада и занимает кровать (реестр кроватей персистентен).
+- **Жилище**: рост возможен только при наличии свободной ванильной кровати в радиусе
+  `housingScanRadius` от склада (настраивается, по умолчанию включено).
+- **Зарплаты** (этап 6): каждые `wageIntervalTicks` каждый работающий NPC получает `wageCount`
+  штук `wageItem` (ванильная валюта), физически изъятых из сундука-рынка. Пустой рынок — зарплат нет.
+- **Покупка еды** (этап 7): голодный NPC платит `foodPriceCount` × `foodPriceItem` в сундук-рынок
+  и только потом берёт еду. Нет денег — нет еды: ничего не возникает из воздуха.
+
 ## JSON-пресеты фракций
 
 `data/factionswar/factions/*.json` — дата-дрiven определения (идентификатор, имя,
@@ -76,7 +89,10 @@
 блоков (`scanBlockBudget`, 512), радиус поиска работы (`gatherRadius`, 24), лимит переносимых
 стеков (`carryStackLimit`, 4), лимит хроники, режим симуляции (light/normal/max) и прочие лимиты.
 Активно используются: `chronicleLimit`, `aiTickInterval`, `scanBlockBudget`, `gatherRadius`,
-`carryStackLimit`; остальные зарезервированы под будущие системы.
+`carryStackLimit`, а также ключи населения/экономики: `populationGrowthEnabled`,
+`populationGrowthIntervalTicks`, `populationGrowthFoodCost`, `populationGrowthMaxBirths`,
+`populationCap`, `populationGrowthRequiresHousing`, `housingScanRadius`, `wagesEnabled`,
+`wageIntervalTicks`, `wageItem`, `wageCount`, `foodPriceItem`, `foodPriceCount`.
 
 ## Совместимость
 

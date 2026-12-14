@@ -42,5 +42,6 @@
   "faction.storage_linked": "Зарегистрирован склад фракции",
   "commands.factionswar.storage.header": "Привязанных складов фракции %s в этом измерении: %s",
   "commands.factionswar.npc.registered": "Мозг зарегистрирован: %s",
-  "commands.factionswar.npc.state": "Работа: %s | голод: %s | стеков при себе: %s | сессия: %s"
+  "commands.factionswar.npc.state": "Работа: %s | голод: %s | стеков при себе: %s | сессия: %s",
+  "faction.population_growth": "Прирост населения: новый член фракции (%s)"
 }

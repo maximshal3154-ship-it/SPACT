@@ -46,6 +46,58 @@ public final class FactionsWarConfig {
             .comment("Max pathfinding nodes per search (spec 34).")
             .defineInRange("pathfindNodeBudget", 4096, 64, 262144);
 
+    public static final ModConfigSpec.BooleanValue POPULATION_GROWTH_ENABLED = BUILDER
+            .comment("Enable natural population growth (spawns existing vanilla mobs from the faction preset).")
+            .define("populationGrowthEnabled", true);
+
+    public static final ModConfigSpec.IntValue POPULATION_GROWTH_INTERVAL = BUILDER
+            .comment("Ticks between population growth passes for every faction.")
+            .defineInRange("populationGrowthIntervalTicks", 6000, 20, 1728000);
+
+    public static final ModConfigSpec.IntValue POPULATION_GROWTH_FOOD_COST = BUILDER
+            .comment("Food items physically withdrawn from faction storages per newborn.")
+            .defineInRange("populationGrowthFoodCost", 3, 1, 64);
+
+    public static final ModConfigSpec.IntValue POPULATION_GROWTH_MAX_BIRTHS = BUILDER
+            .comment("Max newborns per faction per growth pass.")
+            .defineInRange("populationGrowthMaxBirths", 1, 1, 16);
+
+    public static final ModConfigSpec.IntValue POPULATION_CAP = BUILDER
+            .comment("Max NPC members per faction; natural growth stops at this size.")
+            .defineInRange("populationCap", 24, 2, 512);
+
+    public static final ModConfigSpec.BooleanValue POPULATION_GROWTH_REQUIRES_HOUSING = BUILDER
+            .comment("Growth requires a free vanilla bed near faction storage; the newborn claims it as housing.")
+            .define("populationGrowthRequiresHousing", true);
+
+    public static final ModConfigSpec.IntValue HOUSING_SCAN_RADIUS = BUILDER
+            .comment("Horizontal radius (blocks) scanned around a storage for free beds.")
+            .defineInRange("housingScanRadius", 16, 4, 64);
+
+    public static final ModConfigSpec.BooleanValue WAGES_ENABLED = BUILDER
+            .comment("Pay wages from real faction storages to working NPCs (stage 6).")
+            .define("wagesEnabled", true);
+
+    public static final ModConfigSpec.IntValue WAGE_INTERVAL = BUILDER
+            .comment("Ticks between wage payouts for every faction.")
+            .defineInRange("wageIntervalTicks", 6000, 20, 1728000);
+
+    public static final ModConfigSpec.ConfigValue<String> WAGE_ITEM = BUILDER
+            .comment("Vanilla item id used as currency for wages.")
+            .define("wageItem", "minecraft:iron_nugget");
+
+    public static final ModConfigSpec.IntValue WAGE_COUNT = BUILDER
+            .comment("Wage items paid per working NPC per payout.")
+            .defineInRange("wageCount", 1, 1, 64);
+
+    public static final ModConfigSpec.ConfigValue<String> FOOD_PRICE_ITEM = BUILDER
+            .comment("Vanilla item id NPCs pay for food at the market (a faction storage).")
+            .define("foodPriceItem", "minecraft:iron_nugget");
+
+    public static final ModConfigSpec.IntValue FOOD_PRICE_COUNT = BUILDER
+            .comment("Price items an NPC pays into the market per food item eaten.")
+            .defineInRange("foodPriceCount", 1, 0, 64);
+
     public static final ModConfigSpec.IntValue CHRONICLE_LIMIT = BUILDER
             .comment("Max stored chronicle events per world.")
             .defineInRange("chronicleLimit", 1000, 10, 100000);

@@ -152,11 +152,75 @@ public class NpcBrain {
             mob.getNavigation().moveTo(storage.getX() + 0.5, storage.getY(), storage.getZ() + 0.5, 1.1);
             return;
         }
+        int price = FactionsWarConfig.WAGES_ENABLED.get()
+                ? FactionsWarConfig.FOOD_PRICE_COUNT.get() : 0;
+        if (price > 0) {
+            buyFood(server, level, mob, worldData, price);
+            return;
+        }
         ItemStack taken = StorageManager.withdraw(server, worldData, level.dimension(),
                 mob.blockPosition(), s -> s.has(DataComponents.FOOD), 1);
         if (taken != null) {
             eatOne();
         }
+    }
+
+    /**
+     * Market purchase (spec 9, stage 7): pay real currency items into the
+     * market storage, then take one food item. Without money the NPC simply
+     * stays hungry — no free food, no conjured money.
+     */
+    private void buyFood(MinecraftServer server, ServerLevel level, Mob mob,
+                         FactionWorldData worldData, int price) {
+        String payItem = FactionsWarConfig.FOOD_PRICE_ITEM.get();
+        if (countCarried(payItem) < price) {
+            return;
+        }
+        ItemStack taken = StorageManager.withdraw(server, worldData, level.dimension(),
+                mob.blockPosition(), s -> s.has(DataComponents.FOOD), 1);
+        if (taken == null) {
+            return;
+        }
+        java.util.List<ItemStack> coins = takeCarriedByItem(payItem, price);
+        java.util.List<ItemStack> leftover = StorageManager.deposit(
+                server, worldData, level.dimension(), mob.blockPosition(), coins);
+        if (!leftover.isEmpty()) {
+            GatherSession.dropCarried(level, mob, leftover);
+        }
+        eatOne();
+    }
+
+    private int countCarried(String itemId) {
+        int n = 0;
+        for (ItemStack s : carried) {
+            if (itemIdOf(s).equals(itemId)) {
+                n += s.getCount();
+            }
+        }
+        return n;
+    }
+
+    private java.util.List<ItemStack> takeCarriedByItem(String itemId, int count) {
+        java.util.List<ItemStack> out = new ArrayList<>();
+        int need = count;
+        java.util.Iterator<ItemStack> it = carried.iterator();
+        while (it.hasNext() && need > 0) {
+            ItemStack s = it.next();
+            if (itemIdOf(s).equals(itemId)) {
+                int take = Math.min(need, s.getCount());
+                out.add(s.split(take));
+                need -= take;
+                if (s.isEmpty()) {
+                    it.remove();
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String itemIdOf(ItemStack s) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM
+                .getKey(s.getItem()).toString();
     }
 
     private void eatOne() {
