@@ -43,5 +43,13 @@
   "commands.factionswar.storage.header": "Привязанных складов фракции %s в этом измерении: %s",
   "commands.factionswar.npc.registered": "Мозг зарегистрирован: %s",
   "commands.factionswar.npc.state": "Работа: %s | голод: %s | стеков при себе: %s | сессия: %s",
-  "faction.population_growth": "Прирост населения: новый член фракции (%s)"
+  "faction.population_growth": "Прирост населения: новый член фракции (%s)",
+  "commands.factionswar.families.header": "Семьи (%s):",
+  "commands.factionswar.families.entry": "  %s — %s + %s, детей %s/%s",
+  "commands.factionswar.business.no_container": "Это не контейнер (лавка должна быть настоящим сундуком/бочкой/шалкером).",
+  "commands.factionswar.business.registered": "Основан бизнес: владелец %s на %s %s %s (выручка копится в сундуке лавки).",
+  "commands.factionswar.business.header": "Бизнесы (%s):",
+  "commands.factionswar.business.entry": "  владелец %s @ %s %s %s",
+  "faction.family_founded": "Основана семья",
+  "faction.business_founded": "Член фракции основал бизнес"
 }

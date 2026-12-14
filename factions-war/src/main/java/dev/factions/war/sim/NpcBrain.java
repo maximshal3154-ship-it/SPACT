@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -153,32 +154,43 @@ public class NpcBrain {
             return;
         }
         int price = FactionsWarConfig.WAGES_ENABLED.get()
-                ? FactionsWarConfig.FOOD_PRICE_COUNT.get() : 0;
-        if (price > 0) {
-            buyFood(server, level, mob, worldData, price);
-            return;
-        }
-        ItemStack taken = StorageManager.withdraw(server, worldData, level.dimension(),
-                mob.blockPosition(), s -> s.has(DataComponents.FOOD), 1);
-        if (taken != null) {
-            eatOne();
-        }
+                ? FactionsWarConfig.FOOD_PRICE_SCARCITY_STEP.get() : 0;
+        buyFood(server, level, mob, worldData, price);
     }
 
     /**
-     * Market purchase (spec 9, stage 7): pay real currency items into the
-     * market storage, then take one food item. Without money the NPC simply
-     * stays hungry — no free food, no conjured money.
+     * Market purchase (spec 9): the buyer picks the cheapest food in stock and
+     * pays its current price (base + scarcity surcharge) in real currency items
+     * into the market storage. Without money the NPC simply stays hungry. If
+     * the market chest is a member's business, the coins stay there as the
+     * owner's earnings; otherwise they become producer revenue, paid to food
+     * producers on payday (farmers sell what they make).
      */
     private void buyFood(MinecraftServer server, ServerLevel level, Mob mob,
-                         FactionWorldData worldData, int price) {
+                         FactionWorldData worldData, int scarcityStep) {
         String payItem = FactionsWarConfig.FOOD_PRICE_ITEM.get();
-        if (countCarried(payItem) < price) {
+        Map<String, Integer> counts = StorageManager.countItems(server, worldData);
+        String chosen = null;
+        int price = Integer.MAX_VALUE;
+        for (String id : dev.factions.war.job.VacancyModel.FOOD_ITEMS) {
+            int stock = counts.getOrDefault(id, 0);
+            if (stock <= 0) {
+                continue;
+            }
+            int p = dev.factions.war.economy.PriceModel.price(id, stock,
+                    FactionsWarConfig.FOOD_PRICE_TARGET_STOCK.get(), scarcityStep);
+            if (p < price) {
+                price = p;
+                chosen = id;
+            }
+        }
+        if (chosen == null || countCarried(payItem) < price) {
             return;
         }
-        ItemStack taken = StorageManager.withdraw(server, worldData, level.dimension(),
-                mob.blockPosition(), s -> s.has(DataComponents.FOOD), 1);
-        if (taken == null) {
+        final String boughtId = chosen;
+        ItemStack bought = StorageManager.withdraw(server, worldData, level.dimension(),
+                mob.blockPosition(), s -> itemIdOf(s).equals(boughtId), 1);
+        if (bought == null) {
             return;
         }
         java.util.List<ItemStack> coins = takeCarriedByItem(payItem, price);
@@ -186,6 +198,11 @@ public class NpcBrain {
                 server, worldData, level.dimension(), mob.blockPosition(), coins);
         if (!leftover.isEmpty()) {
             GatherSession.dropCarried(level, mob, leftover);
+        }
+        net.minecraft.core.BlockPos storage =
+                worldData.nearestStorage(level.dimension(), mob.blockPosition());
+        if (storage == null || worldData.businessOwnerAt(level.dimension(), storage) == null) {
+            worldData.addPendingProducerPay(price);
         }
         eatOne();
     }
@@ -218,7 +235,7 @@ public class NpcBrain {
         return out;
     }
 
-    private static String itemIdOf(ItemStack s) {
+    public static String itemIdOf(ItemStack s) {
         return net.minecraft.core.registries.BuiltInRegistries.ITEM
                 .getKey(s.getItem()).toString();
     }
@@ -236,7 +253,7 @@ public class NpcBrain {
             if (session != null) {
                 session = null;
                 sessionJob = null;
-                GatherSession.dropCarried(level, mob, carried);
+                GatherSession.dropGoods(level, mob, carried);
             }
             return;
         }

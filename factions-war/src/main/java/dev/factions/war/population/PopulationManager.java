@@ -90,6 +90,14 @@ public final class PopulationManager {
             freeHousing = Integer.MAX_VALUE / 2;
         }
 
+        dev.factions.war.family.Family family = null;
+        if (FactionsWarConfig.FAMILIES_ENABLED.get()) {
+            family = worldData.familyWithRoom();
+            if (family == null) {
+                return;
+            }
+        }
+
         int births = PopulationPolicy.births(
                 npcMembers,
                 food,
@@ -114,7 +122,8 @@ public final class PopulationManager {
             if (species == null) {
                 return;
             }
-            spawnChild(server, data, faction, worldData, anchor.getKey(), level, anchor.getValue(), bed, species);
+            spawnChild(server, data, faction, worldData, anchor.getKey(), level, anchor.getValue(),
+                    bed, family, species);
         }
     }
 
@@ -139,7 +148,7 @@ public final class PopulationManager {
     private static void spawnChild(MinecraftServer server, FactionSaveData data, Faction faction,
                                    FactionWorldData worldData, ResourceKey<Level> dim,
                                    ServerLevel level, BlockPos anchor, @Nullable BlockPos bed,
-                                   String species) {
+                                   @Nullable dev.factions.war.family.Family family, String species) {
         int foodCost = FactionsWarConfig.POPULATION_GROWTH_FOOD_COST.get();
         ResourceLocation mobId = ResourceLocation.parse(species);
         if (!BuiltInRegistries.ENTITY_TYPE.keySet().contains(mobId)) {
@@ -168,6 +177,10 @@ public final class PopulationManager {
         level.addFreshEntity(mob);
         if (bed != null) {
             HousingManager.claim(worldData, dim, bed, mob.getUUID());
+        }
+        if (family != null) {
+            family.addChild(mob.getUUID());
+            worldData.adoptChild(family.id(), mob.getUUID());
         }
         MembershipAttachments.set(mob, new FactionMembership(faction.id().value()));
         FactionManager.joinFaction(server, faction, mob.getUUID(), null);

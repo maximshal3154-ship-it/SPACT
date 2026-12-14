@@ -43,5 +43,13 @@
   "commands.factionswar.storage.header": "Linked storages of %s in this dimension: %s",
   "commands.factionswar.npc.registered": "Brain registered: %s",
   "commands.factionswar.npc.state": "Job: %s | foodNeed: %s | carried stacks: %s | session: %s",
-  "faction.population_growth": "A child was born: new %s member appeared"
+  "faction.population_growth": "A child was born: new %s member appeared",
+  "commands.factionswar.families.header": "Families (%s):",
+  "commands.factionswar.families.entry": "  %s — %s + %s, children %s/%s",
+  "commands.factionswar.business.no_container": "That block is not a container (shop must be a real chest/barrel/shulker).",
+  "commands.factionswar.business.registered": "Business founded: owner %s at %s %s %s (earnings accumulate in the shop chest).",
+  "commands.factionswar.business.header": "Businesses (%s):",
+  "commands.factionswar.business.entry": "  owner %s @ %s %s %s",
+  "faction.family_founded": "A family was founded",
+  "faction.business_founded": "A member founded a business"
 }

@@ -103,6 +103,7 @@ public final class BrainManager {
         if (--populationCooldown <= 0) {
             populationCooldown = Math.max(20, FactionsWarConfig.POPULATION_GROWTH_INTERVAL.get());
             dev.factions.war.population.PopulationManager.tick(server);
+            dev.factions.war.family.FamilyManager.tick(server);
         }
 
         if (--wageCooldown <= 0) {

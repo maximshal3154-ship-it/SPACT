@@ -89,6 +89,18 @@ public final class FactionCommands {
                 .then(Commands.argument("target", net.minecraft.commands.arguments.EntityArgument.entity())
                         .executes(FactionCommands::npc)));
         root.then(Commands.literal("chronicle").executes(FactionCommands::chronicle));
+        root.then(Commands.literal("families")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> families(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("business")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .then(Commands.literal("register")
+                                .then(Commands.argument("owner", net.minecraft.commands.arguments.EntityArgument.entity())
+                                        .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                                .executes(ctx -> businessRegister(ctx,
+                                                        StringArgumentType.getString(ctx, "id"))))))
+                        .then(Commands.literal("list")
+                                .executes(ctx -> businessList(ctx, StringArgumentType.getString(ctx, "id"))))));
         root.then(Commands.literal("debug").executes(FactionCommands::debug));
 
         dispatcher.register(root);
@@ -207,6 +219,7 @@ public final class FactionCommands {
             if (e instanceof net.minecraft.world.entity.LivingEntity le) {
                 MembershipAttachments.set(le, new dev.factions.war.member.FactionMembership(f.id().value()));
                 FactionManager.joinFaction(src.getServer(), f, le.getUUID(), null);
+                dev.factions.war.sim.BrainManager.ensureRegistered(le);
                 count++;
             }
         }
@@ -330,6 +343,13 @@ public final class FactionCommands {
                 brain.sessionJobDebug(), brain.foodNeed(), brain.carried().size(),
                 session == null ? "-" : session.phase()
                         + (session.target() == null ? "" : " @ " + session.target().toShortString())), false);
+        java.util.Map<String, Integer> carried = new java.util.LinkedHashMap<>();
+        for (net.minecraft.world.item.ItemStack s : brain.carried()) {
+            if (!s.isEmpty()) {
+                carried.merge(dev.factions.war.sim.NpcBrain.itemIdOf(s), s.getCount(), Integer::sum);
+            }
+        }
+        src.sendSuccess(() -> Component.literal("carried: " + carried), false);
         return 1;
     }
 
@@ -396,6 +416,86 @@ public final class FactionCommands {
         src.sendSuccess(() -> Component.translatable(
                 "commands.factionswar.setjob.done", factionId, job.id()), true);
         return 1;
+    }
+
+    private static int families(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        dev.factions.war.faction.FactionWorldData worldData = FactionManager.data(
+                ctx.getSource().getServer()).getOrCreateWorldData(id);
+        var fams = worldData.families();
+        final int n = fams.size();
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.families.header", n), false);
+        for (dev.factions.war.family.Family fam : fams) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.families.entry",
+                    fam.id(),
+                    shortId(fam.partnerA()), shortId(fam.partnerB()),
+                    fam.children().size(), fam.targetChildren()), false);
+        }
+        return n;
+    }
+
+    private static String shortId(java.util.UUID uuid) {
+        return uuid.toString().substring(0, 8);
+    }
+
+    private static int businessRegister(CommandContext<CommandSourceStack> ctx, String id)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        ServerLevel level = src.getLevel();
+        net.minecraft.world.entity.Entity owner =
+                net.minecraft.commands.arguments.EntityArgument.getEntity(ctx, "owner");
+        net.minecraft.core.BlockPos pos = net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(
+                ctx, "pos");
+        if (!(level.getBlockEntity(pos) instanceof net.minecraft.world.Container)) {
+            src.sendFailure(Component.translatable("commands.factionswar.business.no_container"));
+            return 0;
+        }
+        dev.factions.war.faction.FactionWorldData worldData = FactionManager.data(
+                src.getServer()).getOrCreateWorldData(id);
+        worldData.registerBusiness(level.dimension(), pos, owner.getUUID());
+        FactionManager.data(src.getServer()).addChronicleEvent(
+                new dev.factions.war.chronicle.ChronicleEvent(
+                        src.getServer().overworld().getGameTime(),
+                        dev.factions.war.chronicle.ChronicleEvent.TYPE_BUSINESS,
+                        "faction.business_founded",
+                        java.util.List.of(id, owner.getUUID().toString()),
+                        pos.getX() + " " + pos.getY() + " " + pos.getZ()));
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.business.registered",
+                shortId(owner.getUUID()), pos.getX(), pos.getY(), pos.getZ()), true);
+        return 1;
+    }
+
+    private static int businessList(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        dev.factions.war.faction.FactionWorldData worldData = FactionManager.data(
+                ctx.getSource().getServer()).getOrCreateWorldData(id);
+        int n = 0;
+        for (var dimEntry : worldData.businessOwnersByDim().entrySet()) {
+            for (var shop : dimEntry.getValue().entrySet()) {
+                n++;
+                var pos = shop.getKey();
+                ctx.getSource().sendSuccess(() -> Component.translatable(
+                        "commands.factionswar.business.entry",
+                        shortId(shop.getValue()), pos.getX(), pos.getY(), pos.getZ()), false);
+            }
+        }
+        final int count = n;
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.business.header", count), false);
+        return count;
     }
 
     private static int chronicle(CommandContext<CommandSourceStack> ctx) {

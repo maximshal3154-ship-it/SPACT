@@ -18,16 +18,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
- * Wage payouts (spec 8.3, stage 6): working NPCs are paid real vanilla currency
- * items withdrawn from a loaded faction storage (the market/treasury chest).
- * Wages land in the NPC's carried rucksack (runtime cargo). No money is ever
- * created from nothing: an empty market pays no wages (spec 8.5).
+ * Payday (spec 8.3): money moves only between real containers and NPC cargo.
+ * Salaried jobs (miner, lumberjack) earn a fixed wage scaled by their danger
+ * multiplier. Producers (farmers) earn from sales: currency paid for food in
+ * the market accumulates and is split between them on payday. Business owners
+ * withdraw the earnings that accumulated in their own shop chest. An empty
+ * market pays nothing — no money is created from nothing (spec 8.5).
  */
 public final class WageManager {
 
@@ -50,16 +53,16 @@ public final class WageManager {
         }
         Predicate<ItemStack> wageFilter = s -> BuiltInRegistries.ITEM
                 .getKey(s.getItem()).toString().equals(wageItemId);
-        int count = FactionsWarConfig.WAGE_COUNT.get();
+        int baseWage = FactionsWarConfig.WAGE_COUNT.get();
 
         FactionSaveData data = FactionSaveData.get(server);
         for (Faction faction : data.factions().values()) {
-            payFaction(server, data, faction, wageFilter, count);
+            payFaction(server, data, faction, wageFilter, baseWage);
         }
     }
 
     private static void payFaction(MinecraftServer server, FactionSaveData data, Faction faction,
-                                   Predicate<ItemStack> wageFilter, int count) {
+                                   Predicate<ItemStack> wageFilter, int baseWage) {
         FactionWorldData worldData = data.getOrCreateWorldData(faction.id().value());
         Map.Entry<ResourceKey<Level>, BlockPos> anchor =
                 PopulationManager.findLoadedStorage(server, worldData);
@@ -70,24 +73,110 @@ public final class WageManager {
         if (level == null) {
             return;
         }
+
+        List<UUID> producers = new ArrayList<>();
         for (UUID member : faction.members()) {
             if (server.getPlayerList().getPlayer(member) != null) {
                 continue;
             }
             MemberProfile profile = data.getProfile(member);
-            if (profile == null || JobType.parse(profile.profession()) == JobType.UNASSIGNED) {
+            if (profile == null) {
+                continue;
+            }
+            JobType job = JobType.parse(profile.profession());
+            if (job == JobType.UNASSIGNED) {
                 continue;
             }
             dev.factions.war.sim.NpcBrain brain = BrainManager.brainOf(member);
             if (brain == null) {
                 continue;
             }
-            ItemStack paid = StorageManager.withdraw(server, worldData,
-                    anchor.getKey(), anchor.getValue(), wageFilter, count);
-            if (paid == null || paid.isEmpty()) {
+            if (job.isProducer()) {
+                producers.add(member);
                 continue;
             }
-            brain.carried().add(paid);
+            int wage = baseWage * job.wageMultiplier();
+            if (wage <= 0) {
+                continue;
+            }
+            int paid = 0;
+            while (paid < wage) {
+                ItemStack taken = StorageManager.withdraw(server, worldData,
+                        anchor.getKey(), anchor.getValue(), wageFilter, wage - paid);
+                if (taken == null || taken.isEmpty()) {
+                    break;
+                }
+                brain.carried().add(taken);
+                paid += taken.getCount();
+            }
+        }
+
+        payProducers(server, worldData, anchor, wageFilter, producers);
+        payBusinessOwners(server, worldData, wageFilter);
+    }
+
+    /** Producers split the market revenue accumulated from food sales. */
+    private static void payProducers(MinecraftServer server, FactionWorldData worldData,
+                                     Map.Entry<ResourceKey<Level>, BlockPos> anchor,
+                                     Predicate<ItemStack> wageFilter, List<UUID> producers) {
+        int pending = worldData.pendingProducerPay();
+        if (pending <= 0 || producers.isEmpty()) {
+            return;
+        }
+        int share = pending / producers.size();
+        if (share <= 0) {
+            return;
+        }
+        int totalPaid = 0;
+        for (UUID producer : producers) {
+            dev.factions.war.sim.NpcBrain brain = BrainManager.brainOf(producer);
+            if (brain == null) {
+                continue;
+            }
+            int paid = 0;
+            while (paid < share) {
+                ItemStack taken = StorageManager.withdraw(server, worldData,
+                        anchor.getKey(), anchor.getValue(), wageFilter, share - paid);
+                if (taken == null || taken.isEmpty()) {
+                    break;
+                }
+                brain.carried().add(taken);
+                paid += taken.getCount();
+            }
+            totalPaid += paid;
+        }
+        worldData.setPendingProducerPay(pending - totalPaid);
+    }
+
+    /** Business owners take the currency that customers paid into their shop. */
+    private static void payBusinessOwners(MinecraftServer server, FactionWorldData worldData,
+                                          Predicate<ItemStack> wageFilter) {
+        int limit = FactionsWarConfig.BUSINESS_PAYDAY_LIMIT.get();
+        for (Map.Entry<ResourceKey<Level>, Map<BlockPos, UUID>> e
+                : worldData.businessOwnersByDim().entrySet()) {
+            ServerLevel level = server.getLevel(e.getKey());
+            if (level == null) {
+                continue;
+            }
+            for (Map.Entry<BlockPos, UUID> shop : e.getValue().entrySet()) {
+                if (!level.isLoaded(shop.getKey())) {
+                    continue;
+                }
+                dev.factions.war.sim.NpcBrain brain = BrainManager.brainOf(shop.getValue());
+                if (brain == null) {
+                    continue;
+                }
+                int paid = 0;
+                while (paid < limit) {
+                    ItemStack taken = StorageManager.withdrawFrom(level, shop.getKey(),
+                            wageFilter, limit - paid);
+                    if (taken == null || taken.isEmpty()) {
+                        break;
+                    }
+                    brain.carried().add(taken);
+                    paid += taken.getCount();
+                }
+            }
         }
     }
 }

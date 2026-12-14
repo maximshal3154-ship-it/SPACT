@@ -71,6 +71,27 @@ public final class StorageManager {
         return counts;
     }
 
+    /** Withdraws up to {@code max} items matching the filter from one specific loaded container. */
+    @Nullable
+    public static ItemStack withdrawFrom(ServerLevel level, BlockPos pos,
+                                         Predicate<ItemStack> filter, int max) {
+        if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof Container container)) {
+            return null;
+        }
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack stack = container.getItem(i);
+            if (!stack.isEmpty() && filter.test(stack)) {
+                ItemStack taken = stack.split(Math.min(max, stack.getCount()));
+                if (stack.isEmpty()) {
+                    container.setItem(i, ItemStack.EMPTY);
+                }
+                container.setChanged();
+                return taken;
+            }
+        }
+        return null;
+    }
+
     /** Withdraws up to {@code max} items matching the filter from the nearest loaded storage. */
     @Nullable
     public static ItemStack withdraw(MinecraftServer server, FactionWorldData worldData,

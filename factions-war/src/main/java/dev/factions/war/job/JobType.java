@@ -5,19 +5,33 @@ package dev.factions.war.job;
  * (spec 6). No new entity classes and no profession items.
  */
 public enum JobType {
-    UNASSIGNED("unassigned"),
-    MINER("miner"),
-    LUMBERJACK("lumberjack"),
-    FARMER("farmer");
+    UNASSIGNED("unassigned", 0, false),
+    MINER("miner", 3, false),
+    LUMBERJACK("lumberjack", 2, false),
+    FARMER("farmer", 0, true);
 
     private final String id;
+    private final int wageMultiplier;
+    private final boolean producer;
 
-    JobType(String id) {
+    JobType(String id, int wageMultiplier, boolean producer) {
         this.id = id;
+        this.wageMultiplier = wageMultiplier;
+        this.producer = producer;
     }
 
     public String id() {
         return id;
+    }
+
+    /** Pay scale: harder and more dangerous work pays more (spec 8.3). */
+    public int wageMultiplier() {
+        return wageMultiplier;
+    }
+
+    /** Producers earn from selling what they make instead of a fixed wage. */
+    public boolean isProducer() {
+        return producer;
     }
 
     public static JobType parse(String id) {

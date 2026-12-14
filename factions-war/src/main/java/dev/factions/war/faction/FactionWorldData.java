@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.UUID;
@@ -28,6 +29,19 @@ public class FactionWorldData {
     private final Map<ResourceKey<Level>, Set<BlockPos>> storages = new HashMap<>();
     private final Map<ResourceKey<Level>, List<BlockPos>> deposits = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<BlockPos, UUID>> bedClaims = new HashMap<>();
+    private final Map<ResourceKey<Level>, Map<BlockPos, UUID>> businessOwners = new HashMap<>();
+    private final Map<String, dev.factions.war.family.Family> families = new HashMap<>();
+    private final Map<UUID, String> familyOf = new HashMap<>();
+    private final Map<UUID, UUID> partners = new HashMap<>();
+    private int pendingProducerPay = 0;
+    @Nullable
+    private Runnable dirtyHook = null;
+
+    /** Set by FactionSaveData so world-data edits mark the parent SavedData dirty. */
+    public FactionWorldData withDirtyHook(@Nullable Runnable hook) {
+        this.dirtyHook = hook;
+        return this;
+    }
 
     public void linkStorage(ResourceKey<Level> dim, BlockPos pos) {
         storages.computeIfAbsent(dim, k -> new HashSet<>()).add(pos.immutable());
@@ -78,8 +92,106 @@ public class FactionWorldData {
         return deposits.getOrDefault(dim, List.of());
     }
 
-    // --- housing (bed claims, spec 16: settle where there is free housing) ---
+    // --- families (spec 22, 26) ----------------------------------------------
 
+    public dev.factions.war.family.Family family(String id) {
+        return families.get(id);
+    }
+
+    /** Registers a newborn with an existing family (family object already has the child). */
+    public void adoptChild(String familyId, UUID child) {
+        familyOf.put(child, familyId);
+        setDirtyInternal();
+    }
+
+    public java.util.Collection<dev.factions.war.family.Family> families() {
+        return Collections.unmodifiableCollection(families.values());
+    }
+
+    @Nullable
+    public String familyIdOf(UUID member) {
+        return familyOf.get(member);
+    }
+
+    public boolean isPaired(UUID member) {
+        return partners.containsKey(member);
+    }
+
+    public boolean isChild(UUID member) {
+        for (dev.factions.war.family.Family f : families.values()) {
+            if (f.children().contains(member)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public dev.factions.war.family.Family createFamily(String id, UUID a, UUID b, int targetChildren) {
+        dev.factions.war.family.Family f =
+                new dev.factions.war.family.Family(id, a, b, targetChildren);
+        families.put(id, f);
+        familyOf.put(a, id);
+        familyOf.put(b, id);
+        partners.put(a, b);
+        partners.put(b, a);
+        setDirtyInternal();
+        return f;
+    }
+
+    /** Any family of this faction that still wants children. */
+    @Nullable
+    public dev.factions.war.family.Family familyWithRoom() {
+        for (dev.factions.war.family.Family f : families.values()) {
+            if (f.hasRoomForChild()) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    // --- businesses (spec 9: member-run shops; real chest required) -----------
+
+    public void registerBusiness(ResourceKey<Level> dim, BlockPos pos, UUID owner) {
+        businessOwners.computeIfAbsent(dim, k -> new HashMap<>()).put(pos.immutable(), owner);
+        setDirtyInternal();
+    }
+
+    @Nullable
+    public UUID businessOwnerAt(ResourceKey<Level> dim, BlockPos pos) {
+        return businessOwners.getOrDefault(dim, Map.of()).get(pos.immutable());
+    }
+
+    public int businessCount() {
+        return businessOwners.values().stream().mapToInt(Map::size).sum();
+    }
+
+    public Map<ResourceKey<Level>, Map<BlockPos, UUID>> businessOwnersByDim() {
+        return businessOwners;
+    }
+
+    // --- producer revenue (spec 8.3: farmers earn from sales) -----------------
+
+    public int pendingProducerPay() {
+        return pendingProducerPay;
+    }
+
+    public void addPendingProducerPay(int amount) {
+        if (amount > 0) {
+            pendingProducerPay += amount;
+            setDirtyInternal();
+        }
+    }
+
+    public void setPendingProducerPay(int amount) {
+        pendingProducerPay = Math.max(0, amount);
+        setDirtyInternal();
+    }
+
+    private void setDirtyInternal() {
+        if (dirtyHook != null) {
+            dirtyHook.run();
+        }
+    }
     public void claimBed(ResourceKey<Level> dim, BlockPos pos, UUID member) {
         bedClaims.computeIfAbsent(dim, k -> new HashMap<>()).put(pos.immutable(), member);
     }
@@ -113,6 +225,31 @@ public class FactionWorldData {
             }
         }
         tag.put("beds", beds);
+        ListTag fams = new ListTag();
+        for (dev.factions.war.family.Family f : families.values()) {
+            fams.add(f.save(registries));
+        }
+        tag.put("families", fams);
+        ListTag prts = new ListTag();
+        for (Map.Entry<UUID, UUID> e : partners.entrySet()) {
+            CompoundTag t = new CompoundTag();
+            t.putString("who", e.getKey().toString());
+            t.putString("with", e.getValue().toString());
+            prts.add(t);
+        }
+        tag.put("partners", prts);
+        ListTag biz = new ListTag();
+        for (Map.Entry<ResourceKey<Level>, Map<BlockPos, UUID>> e : businessOwners.entrySet()) {
+            for (Map.Entry<BlockPos, UUID> c : e.getValue().entrySet()) {
+                CompoundTag t = new CompoundTag();
+                t.putString("dim", e.getKey().location().toString());
+                t.put("pos", LongTag.valueOf(c.getKey().asLong()));
+                t.putString("owner", c.getValue().toString());
+                biz.add(t);
+            }
+        }
+        tag.put("businesses", biz);
+        tag.putInt("pendingPay", pendingProducerPay);
         return tag;
     }
 
@@ -149,6 +286,38 @@ public class FactionWorldData {
                 data.claimBed(dim, BlockPos.of(t.getLong("pos")), UUID.fromString(t.getString("who")));
             }
         }
+        ListTag fams = tag.getList("families", Tag.TAG_COMPOUND);
+        for (int i = 0; i < fams.size(); i++) {
+            dev.factions.war.family.Family f =
+                    dev.factions.war.family.Family.load(fams.getCompound(i), registries);
+            if (f != null) {
+                data.families.put(f.id(), f);
+                data.familyOf.put(f.partnerA(), f.id());
+                data.familyOf.put(f.partnerB(), f.id());
+                for (UUID child : f.children()) {
+                    data.familyOf.put(child, f.id());
+                }
+            }
+        }
+        ListTag prts = tag.getList("partners", Tag.TAG_COMPOUND);
+        for (int i = 0; i < prts.size(); i++) {
+            CompoundTag t = prts.getCompound(i);
+            try {
+                data.partners.put(UUID.fromString(t.getString("who")),
+                        UUID.fromString(t.getString("with")));
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        ListTag biz = tag.getList("businesses", Tag.TAG_COMPOUND);
+        for (int i = 0; i < biz.size(); i++) {
+            CompoundTag t = biz.getCompound(i);
+            ResourceKey<Level> dim = parseDim(t.getString("dim"));
+            if (dim != null && !t.getString("owner").isBlank()) {
+                data.registerBusiness(dim, BlockPos.of(t.getLong("pos")),
+                        UUID.fromString(t.getString("owner")));
+            }
+        }
+        data.pendingProducerPay = Math.max(0, tag.getInt("pendingPay"));
         return data;
     }
 

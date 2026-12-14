@@ -397,16 +397,29 @@ public class GatherSession {
             mob.getNavigation().moveTo(storage.getX() + 0.5, storage.getY(), storage.getZ() + 0.5, 1.1);
             if (++stuckTicks >= 6) {
                 stuckTicks = 0;
-                GatherSession.dropCarried(level, mob, carried);
+                GatherSession.dropGoods(level, mob, carried);
                 phase = Phase.IDLE;
             }
             return;
         }
         stuckTicks = 0;
         if (level.getBlockEntity(storage) instanceof Container) {
+            List<ItemStack> goods = new java.util.ArrayList<>();
+            List<ItemStack> pocket = new java.util.ArrayList<>();
+            for (ItemStack s : carried) {
+                String id = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                        .getKey(s.getItem()).toString();
+                if (id.equals(FactionsWarConfig.WAGE_ITEM.get())
+                        || id.equals(FactionsWarConfig.FOOD_PRICE_ITEM.get())) {
+                    pocket.add(s);
+                } else {
+                    goods.add(s);
+                }
+            }
             List<ItemStack> leftovers = StorageManager.deposit(server, worldData,
-                    level.dimension(), mob.blockPosition(), carried);
+                    level.dimension(), mob.blockPosition(), goods);
             carried.clear();
+            carried.addAll(pocket);
             carried.addAll(leftovers);
         }
         phase = Phase.SCAN;
@@ -463,5 +476,26 @@ public class GatherSession {
             }
         }
         carried.clear();
+    }
+
+    /** True when the stack is faction currency (wage/market item, spec 8.1). */
+    public static boolean isCurrency(ItemStack stack) {
+        String id = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                .getKey(stack.getItem()).toString();
+        return id.equals(FactionsWarConfig.WAGE_ITEM.get())
+                || id.equals(FactionsWarConfig.FOOD_PRICE_ITEM.get());
+    }
+
+    /** Drops only gathered goods; currency stays in the worker's pocket. */
+    public static void dropGoods(ServerLevel level, Mob mob, List<ItemStack> carried) {
+        java.util.Iterator<ItemStack> it = carried.iterator();
+        while (it.hasNext()) {
+            ItemStack stack = it.next();
+            if (!stack.isEmpty() && !isCurrency(stack)) {
+                level.addFreshEntity(new ItemEntity(level,
+                        mob.getX(), mob.getY() + 0.5, mob.getZ(), stack));
+                it.remove();
+            }
+        }
     }
 }

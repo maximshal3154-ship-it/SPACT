@@ -94,9 +94,29 @@ public final class FactionsWarConfig {
             .comment("Vanilla item id NPCs pay for food at the market (a faction storage).")
             .define("foodPriceItem", "minecraft:iron_nugget");
 
-    public static final ModConfigSpec.IntValue FOOD_PRICE_COUNT = BUILDER
-            .comment("Price items an NPC pays into the market per food item eaten.")
-            .defineInRange("foodPriceCount", 1, 0, 64);
+    public static final ModConfigSpec.IntValue FOOD_PRICE_TARGET_STOCK = BUILDER
+            .comment("Per-good stock level considered comfortable; below it prices rise.")
+            .defineInRange("foodPriceTargetStock", 8, 0, 1024);
+
+    public static final ModConfigSpec.IntValue FOOD_PRICE_SCARCITY_STEP = BUILDER
+            .comment("Currency items added to the price per missing unit below the target stock.")
+            .defineInRange("foodPriceScarcityStep", 1, 0, 64);
+
+    public static final ModConfigSpec.BooleanValue FAMILIES_ENABLED = BUILDER
+            .comment("Unpaired adult members who meet form families; births go into families with room.")
+            .define("familiesEnabled", true);
+
+    public static final ModConfigSpec.IntValue FAMILY_PAIR_RADIUS = BUILDER
+            .comment("Two unpaired members form a family when both entities are within this radius.")
+            .defineInRange("familyPairRadius", 16, 4, 128);
+
+    public static final ModConfigSpec.IntValue FAMILY_MAX_CHILDREN = BUILDER
+            .comment("Upper bound of planned children per family (actual target is random 1..N).")
+            .defineInRange("familyMaxChildren", 4, 1, 8);
+
+    public static final ModConfigSpec.IntValue BUSINESS_PAYDAY_LIMIT = BUILDER
+            .comment("Max currency items a business owner withdraws from their shop per payday.")
+            .defineInRange("businessPaydayLimit", 16, 1, 256);
 
     public static final ModConfigSpec.IntValue CHRONICLE_LIMIT = BUILDER
             .comment("Max stored chronicle events per world.")
