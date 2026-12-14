@@ -8,6 +8,7 @@ public enum JobType {
     UNASSIGNED("unassigned", 0, false),
     MINER("miner", 3, false),
     LUMBERJACK("lumberjack", 2, false),
+    SMITH("smith", 2, false),
     FARMER("farmer", 0, true);
 
     private final String id;

@@ -37,19 +37,37 @@ public final class WageManager {
     private WageManager() {
     }
 
-    public static void tick(MinecraftServer server) {
+    private static long lastPaidDay = -1;
+
+    /**
+     * Runs one payday attempt. Returns true when wages were actually paid.
+     * Evening mode (default): wages are paid once per day inside the
+     * wageEveningTicks window. Interval mode (wageEveningTicks < 0) keeps the
+     * legacy cadence for tests.
+     */
+    public static boolean tick(MinecraftServer server) {
         if (!FactionsWarConfig.WAGES_ENABLED.get()) {
-            return;
+            return false;
+        }
+        int evening = FactionsWarConfig.WAGE_EVENING_TICKS.get();
+        if (evening >= 0) {
+            long dayTime = server.overworld().getDayTime();
+            long day = dayTime / 24000;
+            long tod = dayTime % 24000;
+            if (tod < evening || tod >= evening + 1500 || lastPaidDay == day) {
+                return false;
+            }
+            lastPaidDay = day;
         }
         String wageItemId = FactionsWarConfig.WAGE_ITEM.get();
         ResourceLocation wageId;
         try {
             wageId = ResourceLocation.parse(wageItemId);
         } catch (Exception ex) {
-            return;
+            return false;
         }
         if (!BuiltInRegistries.ITEM.keySet().contains(wageId)) {
-            return;
+            return false;
         }
         Predicate<ItemStack> wageFilter = s -> BuiltInRegistries.ITEM
                 .getKey(s.getItem()).toString().equals(wageItemId);
@@ -59,6 +77,7 @@ public final class WageManager {
         for (Faction faction : data.factions().values()) {
             payFaction(server, data, faction, wageFilter, baseWage);
         }
+        return true;
     }
 
     private static void payFaction(MinecraftServer server, FactionSaveData data, Faction faction,
@@ -109,14 +128,20 @@ public final class WageManager {
                 brain.carried().add(taken);
                 paid += taken.getCount();
             }
+            if (paid > 0) {
+                collectTax(server, data, faction, level, worldData, brain,
+                        wageFilter, paid, anchor.getValue());
+            }
         }
 
-        payProducers(server, worldData, anchor, wageFilter, producers);
-        payBusinessOwners(server, worldData, wageFilter);
+        payProducers(server, data, faction, worldData, anchor, wageFilter, producers);
+        payBusinessOwners(server, data, faction, level, worldData, wageFilter,
+                anchor.getValue());
     }
 
     /** Producers split the market revenue accumulated from food sales. */
-    private static void payProducers(MinecraftServer server, FactionWorldData worldData,
+    private static void payProducers(MinecraftServer server, FactionSaveData data, Faction faction,
+                                     FactionWorldData worldData,
                                      Map.Entry<ResourceKey<Level>, BlockPos> anchor,
                                      Predicate<ItemStack> wageFilter, List<UUID> producers) {
         int pending = worldData.pendingProducerPay();
@@ -143,14 +168,21 @@ public final class WageManager {
                 brain.carried().add(taken);
                 paid += taken.getCount();
             }
+            if (paid > 0) {
+                collectTax(server, data, faction, server.getLevel(anchor.getKey()),
+                        worldData, brain, wageFilter, paid, anchor.getValue());
+            }
             totalPaid += paid;
         }
         worldData.setPendingProducerPay(pending - totalPaid);
     }
 
     /** Business owners take the currency that customers paid into their shop. */
-    private static void payBusinessOwners(MinecraftServer server, FactionWorldData worldData,
-                                          Predicate<ItemStack> wageFilter) {
+    private static void payBusinessOwners(MinecraftServer server, FactionSaveData data,
+                                          Faction faction, ServerLevel anchorLevel,
+                                          FactionWorldData worldData,
+                                          Predicate<ItemStack> wageFilter,
+                                          BlockPos taxFallbackPos) {
         int limit = FactionsWarConfig.BUSINESS_PAYDAY_LIMIT.get();
         for (Map.Entry<ResourceKey<Level>, Map<BlockPos, UUID>> e
                 : worldData.businessOwnersByDim().entrySet()) {
@@ -176,7 +208,44 @@ public final class WageManager {
                     brain.carried().add(taken);
                     paid += taken.getCount();
                 }
+                if (paid > 0) {
+                    collectTax(server, data, faction, level, worldData, brain,
+                            wageFilter, paid, taxFallbackPos);
+                }
             }
+        }
+    }
+
+    /**
+     * Taxes (spec 8.3): a percent of every payday (wages, producer revenue,
+     * business revenue) is moved as real items from the earner's pocket into
+     * the faction treasury container (or the market storage when no treasury
+     * is linked). Pure physical transfer.
+     */
+    private static void collectTax(MinecraftServer server, FactionSaveData data, Faction faction,
+                                   ServerLevel level, FactionWorldData worldData,
+                                   dev.factions.war.sim.NpcBrain brain,
+                                   Predicate<ItemStack> wageFilter, int gross,
+                                   BlockPos taxFallbackPos) {
+        int percent = FactionsWarConfig.TAX_RATE_PERCENT.get();
+        int tax = gross * percent / 100;
+        if (tax <= 0 || level == null) {
+            return;
+        }
+        java.util.List<ItemStack> taken = brain.takeCarriedByFilter(wageFilter, tax);
+        if (taken.isEmpty()) {
+            return;
+        }
+        java.util.List<ItemStack> leftovers;
+        if (faction.treasuryDimension() != null && faction.treasuryPos() != null
+                && faction.treasuryDimension().equals(level.dimension())) {
+            leftovers = StorageManager.depositInto(level, faction.treasuryPos(), taken);
+        } else {
+            leftovers = StorageManager.deposit(server, worldData, level.dimension(),
+                    taxFallbackPos, taken);
+        }
+        if (!leftovers.isEmpty()) {
+            brain.carried().addAll(leftovers);
         }
     }
 }

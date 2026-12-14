@@ -34,6 +34,9 @@ public final class VacancyModel {
             "minecraft:raw_copper", "minecraft:copper_ingot", "minecraft:raw_gold",
             "minecraft:gold_ingot", "minecraft:gold_nugget", "minecraft:coal");
 
+    public static final Set<String> RAW_METAL_ITEMS = Set.of(
+            "minecraft:raw_iron", "minecraft:raw_gold", "minecraft:raw_copper");
+
     private VacancyModel() {
     }
 
@@ -71,6 +74,11 @@ public final class VacancyModel {
         int metal = sum(counts, METAL_ITEMS);
         if (metal < 32) {
             want.put(JobType.MINER, 1);
+        }
+
+        int rawMetal = sum(counts, RAW_METAL_ITEMS);
+        if (rawMetal >= 4) {
+            want.put(JobType.SMITH, 1);
         }
 
         Map<JobType, Integer> toAssign = new java.util.EnumMap<>(JobType.class);

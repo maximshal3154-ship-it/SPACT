@@ -118,6 +118,38 @@ public final class FactionsWarConfig {
             .comment("Max currency items a business owner withdraws from their shop per payday.")
             .defineInRange("businessPaydayLimit", 16, 1, 256);
 
+    public static final ModConfigSpec.IntValue WAGE_EVENING_TICKS = BUILDER
+            .comment("Day time (0..24000) when wages are paid; -1 switches back to interval mode.")
+            .defineInRange("wageEveningTicks", 11000, -1, 24000);
+
+    public static final ModConfigSpec.IntValue TAX_RATE_PERCENT = BUILDER
+            .comment("Percent of wages and business revenue paid into the treasury as real items.")
+            .defineInRange("taxRatePercent", 10, 0, 50);
+
+    public static final ModConfigSpec.ConfigValue<String> MEAL_TIMES = BUILDER
+            .comment("Comma-separated day times when NPCs eat and buy food (2-3 meals a day).")
+            .define("mealTimes", "6000,13000,19000");
+
+    public static final ModConfigSpec.BooleanValue KITCHENS_ENABLED = BUILDER
+            .comment("Families cook raw food in a real furnace near their home and eat the result.")
+            .define("kitchensEnabled", true);
+
+    public static final ModConfigSpec.BooleanValue SETTLEMENT_CHUNKS_ENABLED = BUILDER
+            .comment("Keep settlement chunks ticking while a member is there and a player is nearby.")
+            .define("settlementChunkLoadingEnabled", true);
+
+    public static final ModConfigSpec.IntValue SETTLEMENT_PLAYER_RADIUS = BUILDER
+            .comment("Settlement chunks load only while a player is within this radius of the settlement.")
+            .defineInRange("settlementPlayerRadius", 128, 32, 512);
+
+    public static final ModConfigSpec.IntValue SETTLEMENT_NPC_RADIUS = BUILDER
+            .comment("A faction member within this radius of the settlement anchor keeps it loaded.")
+            .defineInRange("settlementNpcRadius", 64, 16, 256);
+
+    public static final ModConfigSpec.IntValue EXCHANGE_BASE_RATE = BUILDER
+            .comment("Base exchange rate: iron nuggets paid per one gold nugget at equal reserves.")
+            .defineInRange("exchangeBaseRate", 3, 1, 9);
+
     public static final ModConfigSpec.IntValue CHRONICLE_LIMIT = BUILDER
             .comment("Max stored chronicle events per world.")
             .defineInRange("chronicleLimit", 1000, 10, 100000);

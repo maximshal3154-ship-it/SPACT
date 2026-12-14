@@ -35,7 +35,7 @@ public class NpcBrain {
     private long foodNeed;
     private final List<ItemStack> carried = new ArrayList<>();
     @Nullable
-    private GatherSession session;
+    private dev.factions.war.work.WorkSession session;
     @Nullable
     private JobType sessionJob;
 
@@ -52,7 +52,7 @@ public class NpcBrain {
     }
 
     @Nullable
-    public GatherSession session() {
+    public dev.factions.war.work.WorkSession session() {
         return session;
     }
 
@@ -88,6 +88,7 @@ public class NpcBrain {
             profile = data.getOrCreateProfile(mob.getUUID(), faction.id().value(),
                     server.overworld().getGameTime());
         }
+        NpcNames.ensure(profile, mob.getUUID());
         FactionWorldData worldData = data.getOrCreateWorldData(faction.id().value());
 
         foodNeed += interval;
@@ -145,6 +146,11 @@ public class NpcBrain {
             eatOne();
             return;
         }
+        // Meal schedule (spec 5.4): buying at the market happens at fixed meal
+        // times (2-3 per day); a starving NPC eats off-schedule too.
+        if (!isMealTime(level) && foodNeed < 18000) {
+            return;
+        }
         net.minecraft.core.BlockPos storage = worldData.nearestStorage(level.dimension(), mob.blockPosition());
         if (storage == null) {
             return;
@@ -156,6 +162,29 @@ public class NpcBrain {
         int price = FactionsWarConfig.WAGES_ENABLED.get()
                 ? FactionsWarConfig.FOOD_PRICE_SCARCITY_STEP.get() : 0;
         buyFood(server, level, mob, worldData, price);
+    }
+
+    /** True when the world time is inside one of the configured meal windows. */
+    static boolean isMealTime(ServerLevel level) {
+        long tod = Math.floorMod(level.getDayTime(), 24000L);
+        for (long meal : mealTimes()) {
+            long diff = Math.abs(tod - meal);
+            if (diff <= 1000 || diff >= 23000) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static long[] mealTimes() {
+        String raw = FactionsWarConfig.MEAL_TIMES.get();
+        try {
+            return java.util.Arrays.stream(raw.split(","))
+                    .map(String::trim).filter(t -> !t.isEmpty())
+                    .mapToLong(Long::parseLong).toArray();
+        } catch (NumberFormatException ex) {
+            return new long[]{6000, 13000, 19000};
+        }
     }
 
     /**
@@ -184,8 +213,15 @@ public class NpcBrain {
                 chosen = id;
             }
         }
-        if (chosen == null || countCarried(payItem) < price) {
+        if (chosen == null) {
             return;
+        }
+        if (countCarried(payItem) < price) {
+            dev.factions.war.economy.ExchangeManager.exchangeForIron(server, level, mob,
+                    this, worldData, price - countCarried(payItem));
+            if (countCarried(payItem) < price) {
+                return;
+            }
         }
         final String boughtId = chosen;
         ItemStack bought = StorageManager.withdraw(server, worldData, level.dimension(),
@@ -207,7 +243,7 @@ public class NpcBrain {
         eatOne();
     }
 
-    private int countCarried(String itemId) {
+    public int countCarried(String itemId) {
         int n = 0;
         for (ItemStack s : carried) {
             if (itemIdOf(s).equals(itemId)) {
@@ -217,13 +253,18 @@ public class NpcBrain {
         return n;
     }
 
-    private java.util.List<ItemStack> takeCarriedByItem(String itemId, int count) {
+    public java.util.List<ItemStack> takeCarriedByItem(String itemId, int count) {
+        return takeCarriedByFilter(s -> itemIdOf(s).equals(itemId), count);
+    }
+
+    public java.util.List<ItemStack> takeCarriedByFilter(java.util.function.Predicate<ItemStack> filter,
+                                                         int count) {
         java.util.List<ItemStack> out = new ArrayList<>();
         int need = count;
         java.util.Iterator<ItemStack> it = carried.iterator();
         while (it.hasNext() && need > 0) {
             ItemStack s = it.next();
-            if (itemIdOf(s).equals(itemId)) {
+            if (filter.test(s)) {
                 int take = Math.min(need, s.getCount());
                 out.add(s.split(take));
                 need -= take;
@@ -262,6 +303,7 @@ public class NpcBrain {
                 case MINER -> GatherSession.miner();
                 case LUMBERJACK -> GatherSession.lumberjack();
                 case FARMER -> GatherSession.farmer();
+                case SMITH -> new dev.factions.war.work.SmeltSession();
                 default -> null;
             };
             sessionJob = job;
@@ -269,6 +311,9 @@ public class NpcBrain {
         if (session != null) {
             session.tick(server, level, mob, profile, carried, worldData);
         }
+        boolean idleEnough = session == null
+                || session.phaseDebug().equals("SCAN") || session.phaseDebug().equals("IDLE");
+        dev.factions.war.work.CraftManager.tick(server, level, mob, this, worldData, idleEnough);
     }
 
     /** Called when the entity is gone: re-drop anything still carried. */

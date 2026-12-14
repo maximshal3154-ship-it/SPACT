@@ -146,6 +146,24 @@ public final class StorageManager {
         return leftovers;
     }
 
+    /** Inserts stacks into one specific loaded container; returns items that did not fit. */
+    public static List<ItemStack> depositInto(ServerLevel level, BlockPos pos,
+                                              List<ItemStack> stacks) {
+        List<ItemStack> leftovers = new ArrayList<>();
+        if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof Container container)) {
+            leftovers.addAll(stacks);
+            return leftovers;
+        }
+        for (ItemStack stack : stacks) {
+            ItemStack remaining = insert(container, stack);
+            if (!remaining.isEmpty()) {
+                leftovers.add(remaining);
+            }
+        }
+        container.setChanged();
+        return leftovers;
+    }
+
     private static ItemStack insert(Container container, ItemStack stack) {
         int max = stack.getMaxStackSize();
         for (int i = 0; i < container.getContainerSize() && !stack.isEmpty(); i++) {

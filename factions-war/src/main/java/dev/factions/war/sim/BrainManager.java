@@ -32,6 +32,8 @@ public final class BrainManager {
     private static long jobBoardCooldown = 0;
     private static long populationCooldown = 0;
     private static long wageCooldown = 1;
+    private static long kitchenCooldown = 1;
+    private static long settlementCooldown = 1;
 
     private static final class Entry {
         final NpcBrain brain;
@@ -107,8 +109,20 @@ public final class BrainManager {
         }
 
         if (--wageCooldown <= 0) {
-            wageCooldown = Math.max(20, FactionsWarConfig.WAGE_INTERVAL.get());
-            dev.factions.war.economy.WageManager.tick(server);
+            boolean paid = dev.factions.war.economy.WageManager.tick(server);
+            wageCooldown = FactionsWarConfig.WAGE_EVENING_TICKS.get() >= 0
+                    ? (paid ? 200 : 100)
+                    : Math.max(20, FactionsWarConfig.WAGE_INTERVAL.get());
+        }
+
+        if (--kitchenCooldown <= 0) {
+            kitchenCooldown = 100;
+            dev.factions.war.family.KitchenManager.tick(server);
+        }
+
+        if (--settlementCooldown <= 0) {
+            settlementCooldown = 200;
+            dev.factions.war.sim.SettlementChunkManager.tick(server);
         }
     }
 

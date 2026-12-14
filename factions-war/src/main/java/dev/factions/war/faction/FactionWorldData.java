@@ -30,6 +30,7 @@ public class FactionWorldData {
     private final Map<ResourceKey<Level>, List<BlockPos>> deposits = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<BlockPos, UUID>> bedClaims = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<BlockPos, UUID>> businessOwners = new HashMap<>();
+    private final Map<ResourceKey<Level>, Map<BlockPos, String>> businessNames = new HashMap<>();
     private final Map<String, dev.factions.war.family.Family> families = new HashMap<>();
     private final Map<UUID, String> familyOf = new HashMap<>();
     private final Map<UUID, UUID> partners = new HashMap<>();
@@ -169,6 +170,30 @@ public class FactionWorldData {
         return businessOwners;
     }
 
+    /** Generated shop names (spec 9, 22); internal metadata, not new content. */
+    public void setBusinessName(ResourceKey<Level> dim, BlockPos pos, String name) {
+        businessNames.computeIfAbsent(dim, k -> new HashMap<>()).put(pos.immutable(), name);
+        setDirtyInternal();
+    }
+
+    @Nullable
+    public String businessNameAt(ResourceKey<Level> dim, BlockPos pos) {
+        return businessNames.getOrDefault(dim, Map.of()).get(pos.immutable());
+    }
+
+    /** The bed a member claimed as housing, in any dimension. */
+    @Nullable
+    public Map.Entry<ResourceKey<Level>, BlockPos> bedOf(UUID member) {
+        for (Map.Entry<ResourceKey<Level>, Map<BlockPos, UUID>> e : bedClaims.entrySet()) {
+            for (Map.Entry<BlockPos, UUID> c : e.getValue().entrySet()) {
+                if (c.getValue().equals(member)) {
+                    return Map.entry(e.getKey(), c.getKey());
+                }
+            }
+        }
+        return null;
+    }
+
     // --- producer revenue (spec 8.3: farmers earn from sales) -----------------
 
     public int pendingProducerPay() {
@@ -245,6 +270,10 @@ public class FactionWorldData {
                 t.putString("dim", e.getKey().location().toString());
                 t.put("pos", LongTag.valueOf(c.getKey().asLong()));
                 t.putString("owner", c.getValue().toString());
+                String name = businessNames.getOrDefault(e.getKey(), Map.of()).get(c.getKey());
+                if (name != null) {
+                    t.putString("name", name);
+                }
                 biz.add(t);
             }
         }
@@ -313,8 +342,11 @@ public class FactionWorldData {
             CompoundTag t = biz.getCompound(i);
             ResourceKey<Level> dim = parseDim(t.getString("dim"));
             if (dim != null && !t.getString("owner").isBlank()) {
-                data.registerBusiness(dim, BlockPos.of(t.getLong("pos")),
-                        UUID.fromString(t.getString("owner")));
+                BlockPos pos = BlockPos.of(t.getLong("pos"));
+                data.registerBusiness(dim, pos, UUID.fromString(t.getString("owner")));
+                if (!t.getString("name").isBlank()) {
+                    data.setBusinessName(dim, pos, t.getString("name"));
+                }
             }
         }
         data.pendingProducerPay = Math.max(0, tag.getInt("pendingPay"));

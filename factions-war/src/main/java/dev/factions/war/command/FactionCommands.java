@@ -101,6 +101,9 @@ public final class FactionCommands {
                                                         StringArgumentType.getString(ctx, "id"))))))
                         .then(Commands.literal("list")
                                 .executes(ctx -> businessList(ctx, StringArgumentType.getString(ctx, "id"))))));
+        root.then(Commands.literal("economy")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> economy(ctx, StringArgumentType.getString(ctx, "id")))));
         root.then(Commands.literal("debug").executes(FactionCommands::debug));
 
         dispatcher.register(root);
@@ -338,11 +341,16 @@ public final class FactionCommands {
         if (brain == null) {
             return 0;
         }
-        dev.factions.war.work.GatherSession session = brain.session();
+        dev.factions.war.work.WorkSession session = brain.session();
+        dev.factions.war.faction.FactionSaveData cmdData = FactionManager.data(src.getServer());
+        MemberProfile cmdProfile = cmdData.getProfile(target.getUUID());
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.npc.name",
+                cmdProfile == null || cmdProfile.name().isBlank()
+                        ? shortId(target.getUUID()) : cmdProfile.name()), false);
         src.sendSuccess(() -> Component.translatable("commands.factionswar.npc.state",
                 brain.sessionJobDebug(), brain.foodNeed(), brain.carried().size(),
-                session == null ? "-" : session.phase()
-                        + (session.target() == null ? "" : " @ " + session.target().toShortString())), false);
+                session == null ? "-" : session.phaseDebug()
+                        + (session.targetDebug() == null ? "" : " @ " + session.targetDebug().toShortString())), false);
         java.util.Map<String, Integer> carried = new java.util.LinkedHashMap<>();
         for (net.minecraft.world.item.ItemStack s : brain.carried()) {
             if (!s.isEmpty()) {
@@ -388,8 +396,10 @@ public final class FactionCommands {
         final int shown = (int) f.members().stream().map(member -> {
             MemberProfile profile = data.getProfile(member);
             String profession = profile == null ? "unassigned" : profile.profession();
+            String name = profile == null || profile.name().isBlank()
+                    ? shortId(member) : profile.name();
             src.sendSuccess(() -> Component.translatable(
-                    "commands.factionswar.jobs.member", member.toString(), profession), false);
+                    "commands.factionswar.jobs.member", name, profession), false);
             return member;
         }).count();
         return shown;
@@ -429,14 +439,21 @@ public final class FactionCommands {
         final int n = fams.size();
         ctx.getSource().sendSuccess(() -> Component.translatable(
                 "commands.factionswar.families.header", n), false);
+        dev.factions.war.faction.FactionSaveData fData = FactionManager.data(
+                ctx.getSource().getServer());
         for (dev.factions.war.family.Family fam : fams) {
             ctx.getSource().sendSuccess(() -> Component.translatable(
                     "commands.factionswar.families.entry",
                     fam.id(),
-                    shortId(fam.partnerA()), shortId(fam.partnerB()),
+                    memberName(fData, fam.partnerA()), memberName(fData, fam.partnerB()),
                     fam.children().size(), fam.targetChildren()), false);
         }
         return n;
+    }
+
+    private static String memberName(dev.factions.war.faction.FactionSaveData data, UUID member) {
+        MemberProfile profile = data.getProfile(member);
+        return profile == null || profile.name().isBlank() ? shortId(member) : profile.name();
     }
 
     private static String shortId(java.util.UUID uuid) {
@@ -461,7 +478,10 @@ public final class FactionCommands {
         }
         dev.factions.war.faction.FactionWorldData worldData = FactionManager.data(
                 src.getServer()).getOrCreateWorldData(id);
+        String shopName = dev.factions.war.economy.BusinessNames.forShop(
+                owner.getUUID(), pos.getX(), pos.getY(), pos.getZ());
         worldData.registerBusiness(level.dimension(), pos, owner.getUUID());
+        worldData.setBusinessName(level.dimension(), pos, shopName);
         FactionManager.data(src.getServer()).addChronicleEvent(
                 new dev.factions.war.chronicle.ChronicleEvent(
                         src.getServer().overworld().getGameTime(),
@@ -471,7 +491,8 @@ public final class FactionCommands {
                         pos.getX() + " " + pos.getY() + " " + pos.getZ()));
         src.sendSuccess(() -> Component.translatable(
                 "commands.factionswar.business.registered",
-                shortId(owner.getUUID()), pos.getX(), pos.getY(), pos.getZ()), true);
+                shopName, memberName(FactionManager.data(src.getServer()), owner.getUUID()),
+                pos.getX(), pos.getY(), pos.getZ()), true);
         return 1;
     }
 
@@ -482,14 +503,19 @@ public final class FactionCommands {
         }
         dev.factions.war.faction.FactionWorldData worldData = FactionManager.data(
                 ctx.getSource().getServer()).getOrCreateWorldData(id);
+        dev.factions.war.faction.FactionSaveData fData = FactionManager.data(
+                ctx.getSource().getServer());
         int n = 0;
         for (var dimEntry : worldData.businessOwnersByDim().entrySet()) {
             for (var shop : dimEntry.getValue().entrySet()) {
                 n++;
                 var pos = shop.getKey();
+                String shopName = worldData.businessNameAt(dimEntry.getKey(), pos);
+                String finalName = shopName == null ? "-" : shopName;
+                String ownerName = memberName(fData, shop.getValue());
                 ctx.getSource().sendSuccess(() -> Component.translatable(
                         "commands.factionswar.business.entry",
-                        shortId(shop.getValue()), pos.getX(), pos.getY(), pos.getZ()), false);
+                        finalName, ownerName, pos.getX(), pos.getY(), pos.getZ()), false);
             }
         }
         final int count = n;
@@ -511,6 +537,41 @@ public final class FactionCommands {
                     String.join(", ", e.participants()), e.place()), false);
         }
         return shown;
+    }
+
+    private static int economy(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        FactionSaveData data = FactionManager.data(src.getServer());
+        dev.factions.war.faction.FactionWorldData worldData = data.getOrCreateWorldData(id);
+        Map<String, Integer> counts = dev.factions.war.economy.StorageManager.countItems(
+                src.getServer(), worldData);
+        int breadStock = counts.getOrDefault("minecraft:bread", 0);
+        int breadPrice = dev.factions.war.economy.PriceModel.price("minecraft:bread",
+                breadStock, dev.factions.war.config.FactionsWarConfig.FOOD_PRICE_TARGET_STOCK.get(),
+                dev.factions.war.config.FactionsWarConfig.FOOD_PRICE_SCARCITY_STEP.get());
+        int exchangeRate = dev.factions.war.economy.ExchangeManager.currentRate(
+                src.getServer(), worldData);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.economy.bread",
+                breadStock, breadPrice), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.economy.exchange",
+                exchangeRate), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.economy.producers",
+                worldData.pendingProducerPay()), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.economy.tax",
+                dev.factions.war.config.FactionsWarConfig.TAX_RATE_PERCENT.get()), false);
+        dev.factions.war.economy.TreasuryManager.Report report = TreasuryManager.audit(
+                src.getServer(), f);
+        if (report != null) {
+            src.sendSuccess(() -> Component.translatable("commands.factionswar.economy.treasury",
+                    report.totalIronMinor, report.totalGoldMinor, report.diamonds), false);
+        }
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.economy.businesses",
+                worldData.businessCount()), false);
+        return 1;
     }
 
     private static int debug(CommandContext<CommandSourceStack> ctx) {

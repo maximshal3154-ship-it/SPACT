@@ -76,4 +76,18 @@ class VacancyModelTest {
                 counts("minecraft:dirt", 100), 0, Map.of());
         assertEquals(0, want.values().stream().mapToInt(Integer::intValue).sum());
     }
+
+    @Test
+    void rawMetalStockWantsSmith() {
+        Map<JobType, Integer> want = VacancyModel.computeVacancies(
+                counts("minecraft:bread", 64, "minecraft:raw_iron", 5), 3, Map.of());
+        org.junit.jupiter.api.Assertions.assertEquals(1, want.getOrDefault(JobType.SMITH, 0));
+    }
+
+    @Test
+    void noRawMetalNeedsNoSmith() {
+        Map<JobType, Integer> want = VacancyModel.computeVacancies(
+                counts("minecraft:bread", 64, "minecraft:iron_ingot", 5), 3, Map.of());
+        org.junit.jupiter.api.Assertions.assertEquals(0, want.getOrDefault(JobType.SMITH, 0));
+    }
 }
