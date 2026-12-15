@@ -66,6 +66,11 @@ public final class FactionManager {
     public static boolean joinFaction(MinecraftServer server, Faction faction, UUID entityId,
                                       @Nullable ServerPlayer commander) {
         FactionSaveData data = data(server);
+        for (Faction other : data.factions().values()) {
+            if (!other.id().equals(faction.id())) {
+                other.removeMember(entityId);
+            }
+        }
         faction.addMember(entityId);
         data.getOrCreateProfile(entityId, faction.id().value(), server.overworld().getGameTime());
         data.addChronicleEvent(new ChronicleEvent(

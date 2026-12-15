@@ -85,6 +85,9 @@ public final class MobilizationManager {
             if (worldData.militia().size() >= target) {
                 break;
             }
+            if (worldData.militiaOf(memberId) != null) {
+                continue;
+            }
             if (!MobilizationPlanner.eligible(mobIsBaby(server, memberId),
                     memberId.equals(faction.leader()), isCaravanCarrier(worldData, memberId))) {
                 continue;

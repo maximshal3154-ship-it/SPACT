@@ -107,5 +107,12 @@
   "faction.alliance": "Заключён союз",
   "faction.alliance_ended": "Союз расторгнут",
   "faction.mobilized": "Ополчение взяло настоящее оружие со складов",
-  "faction.demobilized": "Ополчение вернуло оружие и прежние профессии"
+  "faction.demobilized": "Ополчение вернуло оружие и прежние профессии",
+  "commands.factionswar.army.header": "Армия %s: ополчения %s",
+  "commands.factionswar.army.nobattle": "Активных сражений нет",
+  "commands.factionswar.army.battle": "Сражение с %s: в строю %s, потерь %s, боевой дух %s",
+  "faction.battle_started": "Началось сражение",
+  "faction.battle_ended": "Сражение закончилось",
+  "faction.retreat": "Сторона потеряла боевой дух и отступила из сражения",
+  "faction.storage_looted": "Вражеский склад разграблен во время осады"
 }

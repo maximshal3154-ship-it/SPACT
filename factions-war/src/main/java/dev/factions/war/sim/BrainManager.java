@@ -40,6 +40,7 @@ public final class BrainManager {
     private static long caravanCooldown = 1;
     private static long councilCooldown = 1;
     private static long militiaCooldown = 1;
+    private static long battleCooldown = 1;
 
     private static final class Entry {
         final NpcBrain brain;
@@ -168,6 +169,11 @@ public final class BrainManager {
         if (--militiaCooldown <= 0) {
             militiaCooldown = Math.max(100, FactionsWarConfig.MILITIA_INTERVAL.get());
             dev.factions.war.military.MobilizationManager.tick(server);
+        }
+
+        if (--battleCooldown <= 0) {
+            battleCooldown = dev.factions.war.military.BattleManager.nextInterval();
+            dev.factions.war.military.BattleManager.tick(server);
         }
     }
 

@@ -142,6 +142,9 @@ public final class FactionCommands {
         root.then(Commands.literal("demobilize")
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> demobilize(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("army")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> army(ctx, StringArgumentType.getString(ctx, "id")))));
 
         dispatcher.register(root);
     }
@@ -305,6 +308,37 @@ public final class FactionCommands {
         ctx.getSource().sendSuccess(() -> Component.translatable(
                 "commands.factionswar.demobilized", f.name(), size), true);
         return 1;
+    }
+
+    private static int army(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        java.util.List<dev.factions.war.military.MilitiaMember> roster = FactionManager.data(src.getServer())
+                .getOrCreateWorldData(id).militia();
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.army.header", f.name(), roster.size()), false);
+        for (dev.factions.war.military.MilitiaMember m : roster) {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.militia.entry",
+                    m.uuid().toString().substring(0, 8), m.priorProfession(), m.klass()), false);
+        }
+        dev.factions.war.military.BattleManager.BattleView view =
+                dev.factions.war.military.BattleManager.battleOf(id);
+        if (view == null) {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.army.nobattle"), false);
+        } else {
+            dev.factions.war.military.Battle b = view.battle();
+            int alive = view.firstSide() ? b.aliveA() : b.aliveB();
+            int casualties = view.firstSide() ? b.casualtiesA() : b.casualtiesB();
+            int morale = view.firstSide() ? b.moraleA() : b.moraleB();
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.army.battle", view.opponent(), alive, casualties, morale), false);
+        }
+        return roster.size();
     }
 
     private static int infraShow(CommandContext<CommandSourceStack> ctx, String id) {

@@ -95,6 +95,26 @@ public final class FactionsWarConfig {
             .comment("Ticks between mobilization/demobilization passes.")
             .defineInRange("militiaIntervalTicks", 600, 100, 1728000);
 
+    public static final ModConfigSpec.BooleanValue BATTLES_ENABLED = BUILDER
+            .comment("Battle tracking with morale and retreats (spec 19).")
+            .define("battlesEnabled", true);
+
+    public static final ModConfigSpec.IntValue BATTLE_INTERVAL = BUILDER
+            .comment("Ticks between battle/siege passes.")
+            .defineInRange("battleIntervalTicks", 400, 100, 1728000);
+
+    public static final ModConfigSpec.IntValue RETREAT_MORALE = BUILDER
+            .comment("Below this morale a side disengages and retreats home (spec 19.3).")
+            .defineInRange("retreatMorale", 30, 0, 100);
+
+    public static final ModConfigSpec.BooleanValue SIEGE_ENABLED = BUILDER
+            .comment("Attackers holding an undefended enemy storage loot it (spec 20).")
+            .define("siegeEnabled", true);
+
+    public static final ModConfigSpec.IntValue SIEGE_LOOT_PASSES = BUILDER
+            .comment("Siege passes an undefended storage must be held before it is looted.")
+            .defineInRange("siegeLootPasses", 10, 1, 1000);
+
     public static final ModConfigSpec.IntValue MAX_BUILD_PROJECTS = BUILDER
             .defineInRange("maxActiveBuildProjects", 8, 0, 128);
 

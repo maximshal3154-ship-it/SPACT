@@ -107,5 +107,12 @@
   "faction.alliance": "An alliance was formed",
   "faction.alliance_ended": "An alliance was dissolved",
   "faction.mobilized": "Militia took real weapons from the storages",
-  "faction.demobilized": "Militia returned weapons and prior professions"
+  "faction.demobilized": "Militia returned weapons and prior professions",
+  "commands.factionswar.army.header": "Army of %s: %s militia",
+  "commands.factionswar.army.nobattle": "No active battle",
+  "commands.factionswar.army.battle": "Battle vs %s: alive %s, casualties %s, morale %s",
+  "faction.battle_started": "A battle began",
+  "faction.battle_ended": "A battle ended",
+  "faction.retreat": "A side lost heart and retreated from the battle",
+  "faction.storage_looted": "An enemy storage was looted during a siege"
 }
