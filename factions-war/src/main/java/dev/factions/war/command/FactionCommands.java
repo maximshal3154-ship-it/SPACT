@@ -106,6 +106,7 @@ public final class FactionCommands {
                 .then(Commands.argument("target", net.minecraft.commands.arguments.EntityArgument.entity())
                         .executes(FactionCommands::npc)));
         root.then(Commands.literal("chronicle").executes(FactionCommands::chronicle));
+        root.then(uiNode());
         root.then(Commands.literal("social")
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> social(ctx, StringArgumentType.getString(ctx, "id")))));
@@ -1207,6 +1208,50 @@ public final class FactionCommands {
         ctx.getSource().sendSuccess(() -> Component.translatable(
                 "commands.factionswar.business.header", count), false);
         return count;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> uiNode() {
+        LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("ui");
+        node.then(Commands.literal("chronicle").executes(ctx -> uiScreen(ctx, "chronicle", null)));
+        node.then(Commands.literal("diplomacy").executes(ctx -> uiScreen(ctx, "diplomacy", null)));
+        node.then(Commands.literal("map").executes(ctx -> uiScreen(ctx, "map", null)));
+        node.then(Commands.literal("economy")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> uiScreen(ctx, "economy", StringArgumentType.getString(ctx, "id")))));
+        node.then(Commands.literal("army")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> uiScreen(ctx, "army", StringArgumentType.getString(ctx, "id")))));
+        node.then(Commands.literal("social")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> uiScreen(ctx, "social", StringArgumentType.getString(ctx, "id")))));
+        return node;
+    }
+
+    private static int uiScreen(CommandContext<CommandSourceStack> ctx, String kind, String id) {
+        CommandSourceStack src = ctx.getSource();
+        ServerPlayer player;
+        try {
+            player = src.getPlayerOrException();
+        } catch (CommandSyntaxException e) {
+            src.sendFailure(Component.translatable("commands.factionswar.ui.player_required"));
+            return 0;
+        }
+        Faction faction = null;
+        if (id != null) {
+            faction = FactionManager.data(src.getServer()).getFaction(id);
+            if (faction == null) {
+                src.sendFailure(Component.translatable("commands.factionswar.not_found", id));
+                return 0;
+            }
+        }
+        dev.factions.war.ui.FactionUiPayload payload =
+                dev.factions.war.ui.FactionUiService.build(src.getServer(), kind, faction);
+        if (payload == null) {
+            src.sendFailure(Component.translatable("commands.factionswar.ui.unknown", kind));
+            return 0;
+        }
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
+        return 1;
     }
 
     private static int chronicle(CommandContext<CommandSourceStack> ctx) {

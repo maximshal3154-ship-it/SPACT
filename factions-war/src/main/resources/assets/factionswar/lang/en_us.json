@@ -144,5 +144,13 @@
   "commands.factionswar.remote.tools": "  Pickaxes at last check: %s, wear: %s, remaining budget: %s blocks",
   "commands.factionswar.remote.deposit_unloaded": "Block chunk is not loaded.",
   "commands.factionswar.remote.deposit_not_ore": "%s is not a minable vanilla ore.",
-  "commands.factionswar.remote.deposit_done": "Deposit registered: %s @ %s"
+  "commands.factionswar.remote.deposit_done": "Deposit registered: %s @ %s",
+  "commands.factionswar.ui.player_required": "This screen can only be opened by a player.",
+  "commands.factionswar.ui.unknown": "Unknown UI screen: %s",
+  "screen.factionswar.chronicle.title": "World Chronicle",
+  "screen.factionswar.diplomacy.title": "Diplomacy",
+  "screen.factionswar.map.title": "Faction Map",
+  "screen.factionswar.economy.title": "Economy — %s",
+  "screen.factionswar.army.title": "Army — %s",
+  "screen.factionswar.social.title": "Society — %s"
 }

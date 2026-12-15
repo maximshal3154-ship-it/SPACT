@@ -144,5 +144,13 @@
   "commands.factionswar.remote.tools": "  Кирки на последней проверке: %s, износ: %s, остаток бюджета: %s блоков",
   "commands.factionswar.remote.deposit_unloaded": "Чанк блока не загружен.",
   "commands.factionswar.remote.deposit_not_ore": "%s — не добываемая ванильная руда.",
-  "commands.factionswar.remote.deposit_done": "Месторождение зарегистрировано: %s @ %s"
+  "commands.factionswar.remote.deposit_done": "Месторождение зарегистрировано: %s @ %s",
+  "commands.factionswar.ui.player_required": "Этот экран доступен только игроку.",
+  "commands.factionswar.ui.unknown": "Неизвестный экран: %s",
+  "screen.factionswar.chronicle.title": "Хроника мира",
+  "screen.factionswar.diplomacy.title": "Дипломатия",
+  "screen.factionswar.map.title": "Карта фракций",
+  "screen.factionswar.economy.title": "Экономика — %s",
+  "screen.factionswar.army.title": "Армия — %s",
+  "screen.factionswar.social.title": "Общество — %s"
 }

@@ -29,6 +29,7 @@ public final class FactionsWar {
 
     public FactionsWar(IEventBus modEventBus, ModContainer modContainer) {
         MembershipAttachments.register(modEventBus);
+        modEventBus.addListener(dev.factions.war.ui.FactionUiNet::register);
         modContainer.registerConfig(ModConfig.Type.COMMON, FactionsWarConfig.SPEC, "factionswar-common.toml");
 
         NeoForge.EVENT_BUS.register(this);
