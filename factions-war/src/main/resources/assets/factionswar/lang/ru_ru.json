@@ -89,5 +89,11 @@
   "faction.road_completed": "Дорога построена",
   "faction.road_upgraded": "Дорога улучшена из-за высокой нагрузки",
   "commands.factionswar.structures.header": "Зарегистрированные постройки %s: %s",
-  "commands.factionswar.structures.entry": "  %s: %s"
+  "commands.factionswar.structures.entry": "  %s: %s",
+  "commands.factionswar.caravan.header": "Караваны %s: %s",
+  "commands.factionswar.caravan.entry": "  #%s %s → %s: %s x%s, %s (доставлено %s, оплачено %s)",
+  "faction.caravan_dispatched": "Караван отправился к торговому партнёру",
+  "faction.caravan_delivered": "Караван доставил товар и получил оплату",
+  "faction.caravan_returned": "Караван вернулся домой с выручкой",
+  "faction.caravan_lost": "Караван потерян на маршруте"
 }

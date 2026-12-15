@@ -37,6 +37,7 @@ public final class BrainManager {
     private static long constructionCooldown = 1;
     private static long infraCooldown = 1;
     private static long structureCooldown = 1;
+    private static long caravanCooldown = 1;
 
     private static final class Entry {
         final NpcBrain brain;
@@ -150,6 +151,11 @@ public final class BrainManager {
         if (--structureCooldown <= 0) {
             structureCooldown = Math.max(20, FactionsWarConfig.STRUCTURE_SCAN_INTERVAL.get());
             dev.factions.war.infra.StructureScanner.tick(server);
+        }
+
+        if (--caravanCooldown <= 0) {
+            caravanCooldown = Math.max(100, FactionsWarConfig.CARAVAN_INTERVAL.get());
+            dev.factions.war.trade.CaravanManager.tick(server);
         }
     }
 

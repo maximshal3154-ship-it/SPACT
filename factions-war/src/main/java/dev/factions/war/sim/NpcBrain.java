@@ -181,8 +181,12 @@ public class NpcBrain {
         if (foodNeed < 6000) {
             return false;
         }
+        String protectedCargo = session instanceof dev.factions.war.trade.CaravanSession cs
+                ? cs.cargoItem() : null;
         ItemStack food = GatherSession.takeCarried(carried,
-                s -> s.has(DataComponents.FOOD), 1);
+                s -> s.has(DataComponents.FOOD)
+                        && (protectedCargo == null || !NpcBrain.itemIdOf(s).equals(protectedCargo)),
+                1);
         if (food != null) {
             eatOne();
             return true;
@@ -364,6 +368,7 @@ public class NpcBrain {
                 case FARMER -> GatherSession.farmer();
                 case SMITH -> new dev.factions.war.work.SmeltSession();
                 case BUILDER -> newSessionForBuilder(worldData, level, mob);
+                case CARRIER -> new dev.factions.war.trade.CaravanSession();
                 default -> null;
             };
             sessionJob = job;

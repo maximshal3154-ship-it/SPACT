@@ -40,6 +40,7 @@ public class FactionWorldData {
     private dev.factions.war.infra.InfrastructureGraph infra =
             new dev.factions.war.infra.InfrastructureGraph();
     private final List<dev.factions.war.infra.District> districts = new ArrayList<>();
+    private final List<dev.factions.war.trade.Caravan> caravans = new ArrayList<>();
     private int pendingProducerPay = 0;
     @Nullable
     private Runnable dirtyHook = null;
@@ -303,6 +304,38 @@ public class FactionWorldData {
         return false;
     }
 
+    // --- caravans (spec 10) ----------------------------------------------------
+
+    public void addCaravan(dev.factions.war.trade.Caravan caravan) {
+        caravans.removeIf(c -> c.id() == caravan.id());
+        caravans.add(caravan);
+        setDirtyInternal();
+    }
+
+    public void removeCaravan(dev.factions.war.trade.Caravan caravan) {
+        if (caravans.remove(caravan)) {
+            setDirtyInternal();
+        }
+    }
+
+    public List<dev.factions.war.trade.Caravan> caravans() {
+        return Collections.unmodifiableList(caravans);
+    }
+
+    @Nullable
+    public dev.factions.war.trade.Caravan caravanOfCarrier(UUID carrier) {
+        for (dev.factions.war.trade.Caravan c : caravans) {
+            if (c.carrier().equals(carrier)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    public void touch() {
+        setDirtyInternal();
+    }
+
     // --- producer revenue (spec 8.3: farmers earn from sales) -----------------
 
     public int pendingProducerPay() {
@@ -405,6 +438,11 @@ public class FactionWorldData {
         tag.put("sites", siteTags);
         tag.put("infra", infra.save());
         tag.put("districts", dev.factions.war.infra.District.saveAll(districts));
+        ListTag caravanTags = new ListTag();
+        for (dev.factions.war.trade.Caravan c : caravans) {
+            caravanTags.add(c.save(registries));
+        }
+        tag.put("caravans", caravanTags);
         tag.putInt("pendingPay", pendingProducerPay);
         return tag;
     }
@@ -496,6 +534,14 @@ public class FactionWorldData {
                 tag.getCompound("infra"));
         data.districts.addAll(dev.factions.war.infra.District.loadAll(
                 tag.getList("districts", Tag.TAG_COMPOUND), registries));
+        ListTag caravanTags = tag.getList("caravans", Tag.TAG_COMPOUND);
+        for (int i = 0; i < caravanTags.size(); i++) {
+            dev.factions.war.trade.Caravan c =
+                    dev.factions.war.trade.Caravan.load(caravanTags.getCompound(i), registries);
+            if (c != null) {
+                data.caravans.add(c);
+            }
+        }
         data.pendingProducerPay = Math.max(0, tag.getInt("pendingPay"));
         return data;
     }

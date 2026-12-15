@@ -39,6 +39,26 @@ public final class FactionsWarConfig {
     public static final ModConfigSpec.IntValue MAX_ACTIVE_CARAVANS = BUILDER
             .defineInRange("maxActiveCaravans", 8, 0, 128);
 
+    public static final ModConfigSpec.BooleanValue CARAVANS_ENABLED = BUILDER
+            .comment("Enable faction caravans (physical trade between factions, spec 10).")
+            .define("caravansEnabled", true);
+
+    public static final ModConfigSpec.IntValue CARAVAN_INTERVAL = BUILDER
+            .comment("Ticks between caravan dispatch passes.")
+            .defineInRange("caravanIntervalTicks", 1200, 100, 1728000);
+
+    public static final ModConfigSpec.IntValue CARAVAN_CAPACITY = BUILDER
+            .comment("Max items one caravan can carry.")
+            .defineInRange("caravanCapacity", 64, 1, 1728);
+
+    public static final ModConfigSpec.IntValue CARAVAN_TARGET_STOCK = BUILDER
+            .comment("Stock level treated as comfortable: surplus above it is exported, stock below it is imported.")
+            .defineInRange("caravanTargetStock", 96, 8, 4096);
+
+    public static final ModConfigSpec.IntValue CARAVAN_MAX_DISTANCE = BUILDER
+            .comment("Max distance (blocks) between storages a caravan serves.")
+            .defineInRange("caravanMaxDistance", 256, 32, 4096);
+
     public static final ModConfigSpec.IntValue MAX_BUILD_PROJECTS = BUILDER
             .defineInRange("maxActiveBuildProjects", 8, 0, 128);
 

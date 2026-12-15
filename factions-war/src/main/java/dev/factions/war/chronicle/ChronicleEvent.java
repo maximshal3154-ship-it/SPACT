@@ -30,6 +30,7 @@ public record ChronicleEvent(
     public static final String TYPE_FAMILY = "family";
     public static final String TYPE_BUSINESS = "business";
     public static final String TYPE_BUILDING = "building";
+    public static final String TYPE_CARAVAN = "caravan";
 
     public ChronicleEvent {
         participants = participants == null

@@ -17,6 +17,7 @@ import dev.factions.war.infra.RoadManager;
 import dev.factions.war.job.JobType;
 import dev.factions.war.member.MemberProfile;
 import dev.factions.war.member.MembershipAttachments;
+import dev.factions.war.trade.Caravan;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -125,6 +126,10 @@ public final class FactionCommands {
         root.then(Commands.literal("structures")
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> structures(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("caravan")
+                .then(Commands.literal("list")
+                        .then(Commands.argument("id", StringArgumentType.string())
+                                .executes(ctx -> caravanList(ctx, StringArgumentType.getString(ctx, "id"))))));
 
         dispatcher.register(root);
     }
@@ -205,6 +210,26 @@ public final class FactionCommands {
                     "commands.factionswar.structures.entry", e.getKey(), e.getValue()), false);
         }
         return worldData.structureCount();
+    }
+
+    private static int caravanList(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        FactionWorldData worldData = FactionManager.data(src.getServer())
+                .getOrCreateWorldData(id);
+        java.util.List<Caravan> caravans = worldData.caravans();
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.caravan.header", f.name(), caravans.size()), false);
+        for (Caravan c : caravans) {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.caravan.entry",
+                    c.id(), c.fromFaction(), c.toFaction(), c.item(), c.count(),
+                    c.state().name().toLowerCase(), c.delivered(), c.paidMinor()), false);
+        }
+        return caravans.size();
     }
 
     private static int infraShow(CommandContext<CommandSourceStack> ctx, String id) {

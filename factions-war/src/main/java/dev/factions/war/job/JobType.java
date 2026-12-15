@@ -10,7 +10,8 @@ public enum JobType {
     LUMBERJACK("lumberjack", 2, false),
     SMITH("smith", 2, false),
     BUILDER("builder", 2, false),
-    FARMER("farmer", 0, true);
+    FARMER("farmer", 0, true),
+    CARRIER("carrier", 1, false);
 
     private final String id;
     private final int wageMultiplier;
