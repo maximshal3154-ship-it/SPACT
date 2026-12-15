@@ -102,13 +102,17 @@ public final class FactionBrain {
     }
 
     /**
-     * Actions ranked best-first. Build actions whose materials are absent are
-     * pushed to the end instead of being dropped, so the faction still tries
-     * them when nothing better exists.
+     * Actions ranked best-first. Build actions whose materials are absent,
+     * whose kind already has an active construction site, or that would push
+     * the faction past its concurrent-site cap (builders are limited, spec
+     * 11.2) are pushed to the end instead of being dropped, so the faction
+     * still tries them when nothing better exists.
      */
     public static List<Integer> rankedActions(float[] scores, Snapshot s,
                                               Map<String, Map<String, Integer>> kindCosts,
-                                              Map<String, Integer> storage) {
+                                              Map<String, Integer> storage,
+                                              java.util.Set<String> activeKinds,
+                                              int activeSites) {
         List<Integer> order = new ArrayList<>();
         for (int k = 0; k < scores.length; k++) {
             order.add(k);
@@ -118,11 +122,14 @@ public final class FactionBrain {
         List<Integer> deferred = new ArrayList<>();
         for (int action : order) {
             String kind = buildKind(action);
-            if (kind == null || kindCosts.get(kind) == null
-                    || BuildNeedPolicy.materialsAvailable(storage, kindCosts.get(kind))) {
+            int siteCap = Math.max(2, s.memberCount() / 2);
+            if (kind == null || kindCosts.get(kind) == null) {
                 out.add(action);
-            } else {
+            } else if (activeKinds.contains(kind) || activeSites >= siteCap
+                    || !BuildNeedPolicy.materialsAvailable(storage, kindCosts.get(kind))) {
                 deferred.add(action);
+            } else {
+                out.add(action);
             }
         }
         out.addAll(deferred);

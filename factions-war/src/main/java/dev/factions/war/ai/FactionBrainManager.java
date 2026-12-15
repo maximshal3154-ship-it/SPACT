@@ -1,7 +1,6 @@
 package dev.factions.war.ai;
 
 import dev.factions.war.build.Blueprints;
-import dev.factions.war.build.BuildNeedPolicy;
 import dev.factions.war.build.ConstructionManager;
 import dev.factions.war.build.StyledBlueprints;
 import dev.factions.war.chronicle.ChronicleEvent;
@@ -109,7 +108,14 @@ public final class FactionBrainManager {
                 Map<String, Map<String, Integer>> kindCosts = kindCosts(worldData, faction);
                 float[] scores = FactionBrain.scores(net, snapshot);
                 LAST_SCORES.put(id, scores);
-                for (int candidate : FactionBrain.rankedActions(scores, snapshot, kindCosts, storage)) {
+                java.util.Set<String> activeKinds = new java.util.HashSet<>();
+                for (dev.factions.war.build.ConstructionSite site : worldData.sites()) {
+                    String t = site.type();
+                    activeKinds.add(t.contains("@")
+                            ? t.substring(0, t.indexOf('@')) : t);
+                }
+                for (int candidate : FactionBrain.rankedActions(scores, snapshot,
+                        kindCosts, storage, activeKinds, worldData.sites().size())) {
                     if (execute(server, data, faction, worldData, candidate)) {
                         action = candidate;
                         break;

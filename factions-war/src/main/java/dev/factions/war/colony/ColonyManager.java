@@ -31,6 +31,9 @@ public final class ColonyManager {
 
     private static final int MAX_COLONIES = 4;
 
+    /** Colonies need breathing room; no two outposts in the same spot. */
+    private static final int MIN_COLONY_GAP = 48;
+
     private ColonyManager() {
     }
 
@@ -50,7 +53,8 @@ public final class ColonyManager {
         BlockPos anchor = capital == null ? BlockPos.ZERO : capital;
         ServerLevel level = server.overworld();
 
-        BlockPos site = findSite(level, anchor, type, worldData.knownDeposits(dim));
+        BlockPos site = findSite(level, anchor, type, worldData.knownDeposits(dim),
+                worldData.colonies());
         if (site == null) {
             return "no_site";
         }
@@ -106,16 +110,28 @@ public final class ColonyManager {
 
     @Nullable
     private static BlockPos findSite(ServerLevel level, BlockPos anchor, ColonyType type,
-                                     List<BlockPos> deposits) {
+                                     List<BlockPos> deposits, List<Colony> existing) {
         for (int r = 24; r <= 96; r += 8) {
             for (int dx = -r; dx <= r; dx += 4) {
                 for (int dz = -r; dz <= r; dz += 4) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) {
                         continue;
                     }
-                    BlockPos pos = new BlockPos(anchor.getX() + dx,
-                            anchor.getY(), anchor.getZ() + dz);
+                    int px = anchor.getX() + dx;
+                    int pz = anchor.getZ() + dz;
+                    // Surface height, not the anchor Y: the capital/storage may
+                    // be underground or unset (flat worlds, hillside sites).
+                    int py = level.getHeight(
+                            net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,
+                            px, pz);
+                    BlockPos pos = new BlockPos(px, py, pz);
                     if (!level.isLoaded(pos)) {
+                        continue;
+                    }
+                    boolean tooClose = existing.stream().anyMatch(c ->
+                            c.pos() != null && c.pos().distSqr(pos) <
+                                    (long) MIN_COLONY_GAP * MIN_COLONY_GAP);
+                    if (tooClose) {
                         continue;
                     }
                     if (suits(level, pos, type, deposits)) {

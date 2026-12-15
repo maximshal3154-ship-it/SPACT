@@ -1368,7 +1368,9 @@ public final class FactionCommands {
         String head = parts[0];
         String arg = parts.length > 1 ? parts[1] : "";
         boolean valid = switch (head) {
-            case "build" -> dev.factions.war.build.Blueprints.byName(arg) != null;
+            case "build" -> dev.factions.war.build.Blueprints.byName(arg) != null
+                    || dev.factions.war.build.StyledBlueprints.isStyledKind(
+                            arg.toLowerCase());
             case "mobilize", "demobilize" -> true;
             case "peace", "war" -> !arg.isBlank() && !arg.equals(id)
                     && requireFaction(ctx, arg) != null;
@@ -1400,7 +1402,7 @@ public final class FactionCommands {
         }
         CommandSourceStack src = ctx.getSource();
         src.sendSuccess(() -> Component.translatable(
-                "commands.factionswar.brain.header", f.name(), f.civNumber()), false);
+                "commands.factionswar.brain.header", f.civNumber(), f.name()), false);
         float[] scores = dev.factions.war.ai.FactionBrainManager.lastScores(id);
         String action = dev.factions.war.ai.FactionBrainManager.lastActionName(id);
         if (scores != null && action != null) {
