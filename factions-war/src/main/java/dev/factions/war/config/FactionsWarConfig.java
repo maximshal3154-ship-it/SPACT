@@ -282,6 +282,26 @@ public final class FactionsWarConfig {
             .comment("NPC leader death passes rule to an heir (spec 21.2).")
             .define("successionEnabled", true);
 
+    public static final ModConfigSpec.BooleanValue REMOTE_SIM_ENABLED = BUILDER
+            .comment("Abstract simulation while the settlement is unloaded, reconciled on load (spec 32).")
+            .define("remoteSimEnabled", true);
+
+    public static final ModConfigSpec.IntValue REMOTE_SIM_INTERVAL = BUILDER
+            .comment("Ticks between remote-simulation passes.")
+            .defineInRange("remoteSimIntervalTicks", 1200, 100, 1728000);
+
+    public static final ModConfigSpec.IntValue REMOTE_FOOD_PER_MEMBER_PER_DAY = BUILDER
+            .comment("Food items one member consumes per game day while the settlement is unloaded.")
+            .defineInRange("remoteFoodPerMemberPerDay", 3, 0, 64);
+
+    public static final ModConfigSpec.IntValue REMOTE_MINE_PER_PASS = BUILDER
+            .comment("Max ore blocks one remote pass may claim for deferred delivery (spec 7.3).")
+            .defineInRange("remoteMinePerPass", 8, 0, 256);
+
+    public static final ModConfigSpec.IntValue REMOTE_TOOL_USES = BUILDER
+            .comment("Ore blocks one pickaxe covers in remote mining; the tool is removed from a real storage.")
+            .defineInRange("remoteToolUses", 60, 1, 4096);
+
     public static final ModConfigSpec.BooleanValue DEBUG_LOGGING = BUILDER
             .comment("Verbose diagnostic logging.")
             .define("debugLogging", false);

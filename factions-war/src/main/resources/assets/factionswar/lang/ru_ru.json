@@ -137,5 +137,12 @@
   "faction.succession": "Престолонаследие: %s теперь правит %s (династия %s)",
   "commands.factionswar.social.header": "Социальное состояние %s: недовольство %s%%, средняя лояльность %s, проходов недовольства %s",
   "commands.factionswar.social.dynasty": "  Династия: %s, лидер: %s",
-  "commands.factionswar.social.entry": "  %s — лояльность %s, профессия %s"
+  "commands.factionswar.social.entry": "  %s — лояльность %s, профессия %s",
+  "faction.remote_work": "Удалённая работа %s: еда съедена, руда добыта, инструменты изношены в отсутствие игроков",
+  "commands.factionswar.remote.none": "Данных мира фракции пока нет.",
+  "commands.factionswar.remote.header": "Удалённый журнал: ожидает еды %s, ожидает руды %s блоков",
+  "commands.factionswar.remote.tools": "  Кирки на последней проверке: %s, износ: %s, остаток бюджета: %s блоков",
+  "commands.factionswar.remote.deposit_unloaded": "Чанк блока не загружен.",
+  "commands.factionswar.remote.deposit_not_ore": "%s — не добываемая ванильная руда.",
+  "commands.factionswar.remote.deposit_done": "Месторождение зарегистрировано: %s @ %s"
 }

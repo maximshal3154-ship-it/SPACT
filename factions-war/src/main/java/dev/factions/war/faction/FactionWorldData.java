@@ -43,8 +43,15 @@ public class FactionWorldData {
     private final List<dev.factions.war.trade.Caravan> caravans = new ArrayList<>();
     private final List<dev.factions.war.military.MilitiaMember> militia = new ArrayList<>();
     private int pendingProducerPay = 0;
+    private final dev.factions.war.remote.RemoteLedger remoteLedger =
+            new dev.factions.war.remote.RemoteLedger();
     @Nullable
     private Runnable dirtyHook = null;
+
+    /** Deferred work while the settlement is unloaded (stage 17, spec 32). */
+    public dev.factions.war.remote.RemoteLedger remoteLedger() {
+        return remoteLedger;
+    }
 
     /** Set by FactionSaveData so world-data edits mark the parent SavedData dirty. */
     public FactionWorldData withDirtyHook(@Nullable Runnable hook) {
@@ -478,6 +485,7 @@ public class FactionWorldData {
         }
         tag.put("militia", militiaTags);
         tag.putInt("pendingPay", pendingProducerPay);
+        tag.put("remote", remoteLedger.save(registries));
         return tag;
     }
 
@@ -585,6 +593,9 @@ public class FactionWorldData {
             }
         }
         data.pendingProducerPay = Math.max(0, tag.getInt("pendingPay"));
+        if (tag.contains("remote")) {
+            data.remoteLedger.copyFrom(dev.factions.war.remote.RemoteLedger.load(tag.getCompound("remote")));
+        }
         return data;
     }
 

@@ -137,5 +137,12 @@
   "faction.succession": "Succession: %s now rules %s (dynasty %s)",
   "commands.factionswar.social.header": "Social state of %s: unrest %s%%, avg loyalty %s, unrest passes %s",
   "commands.factionswar.social.dynasty": "  Dynasty: %s, leader: %s",
-  "commands.factionswar.social.entry": "  %s — loyalty %s, profession %s"
+  "commands.factionswar.social.entry": "  %s — loyalty %s, profession %s",
+  "faction.remote_work": "Remote work at %s: meals eaten, ore mined and tools worn while away",
+  "commands.factionswar.remote.none": "No faction world data yet.",
+  "commands.factionswar.remote.header": "Remote ledger: pending meals %s, pending ore blocks %s",
+  "commands.factionswar.remote.tools": "  Pickaxes at last check: %s, wear: %s, remaining budget: %s blocks",
+  "commands.factionswar.remote.deposit_unloaded": "Block chunk is not loaded.",
+  "commands.factionswar.remote.deposit_not_ore": "%s is not a minable vanilla ore.",
+  "commands.factionswar.remote.deposit_done": "Deposit registered: %s @ %s"
 }

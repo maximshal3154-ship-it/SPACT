@@ -42,6 +42,7 @@ public final class BrainManager {
     private static long militiaCooldown = 1;
     private static long battleCooldown = 1;
     private static long socialCooldown = 1;
+    private static long remoteCooldown = 1;
 
     private static final class Entry {
         final NpcBrain brain;
@@ -180,6 +181,11 @@ public final class BrainManager {
         if (--socialCooldown <= 0) {
             socialCooldown = Math.max(100, FactionsWarConfig.SOCIAL_INTERVAL.get());
             dev.factions.war.social.SocialManager.tick(server);
+        }
+
+        if (--remoteCooldown <= 0) {
+            remoteCooldown = Math.max(100, FactionsWarConfig.REMOTE_SIM_INTERVAL.get());
+            dev.factions.war.remote.RemoteSimManager.tick(server);
         }
     }
 

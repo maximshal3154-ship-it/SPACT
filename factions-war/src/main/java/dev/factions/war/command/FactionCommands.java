@@ -1,5 +1,6 @@
 package dev.factions.war.command;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -108,6 +109,18 @@ public final class FactionCommands {
         root.then(Commands.literal("social")
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> social(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("remote")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> remote(ctx, StringArgumentType.getString(ctx, "id")))
+                        .then(Commands.literal("deposit")
+                                .then(Commands.argument("x", IntegerArgumentType.integer())
+                                        .then(Commands.argument("y", IntegerArgumentType.integer())
+                                                .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                        .executes(ctx -> remoteDeposit(ctx,
+                                                                StringArgumentType.getString(ctx, "id"),
+                                                                IntegerArgumentType.getInteger(ctx, "x"),
+                                                                IntegerArgumentType.getInteger(ctx, "y"),
+                                                                IntegerArgumentType.getInteger(ctx, "z")))))))));
         root.then(Commands.literal("families")
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> families(ctx, StringArgumentType.getString(ctx, "id")))));
@@ -1047,6 +1060,57 @@ public final class FactionCommands {
                     e.getValue().profession()), false);
         }
         return members.size();
+    }
+
+    private static int remote(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        FactionWorldData worldData = FactionManager.data(ctx.getSource().getServer())
+                .getWorldData(id);
+        if (worldData == null) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.remote.none"), false);
+            return 0;
+        }
+        dev.factions.war.remote.RemoteLedger ledger = worldData.remoteLedger();
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.remote.header",
+                ledger.pendingFoodUnits(), ledger.pendingOre().size()), false);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.remote.tools",
+                ledger.pickaxes(), ledger.toolWear(),
+                ledger.toolBudgetBlocks(dev.factions.war.config.FactionsWarConfig.REMOTE_TOOL_USES.get())), false);
+        return 1;
+    }
+
+    /** Debug/admin: registers an existing real ore block as a known deposit (spec 7.3). */
+    private static int remoteDeposit(CommandContext<CommandSourceStack> ctx, String id,
+                                     int x, int y, int z) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        ServerLevel level = ctx.getSource().getLevel();
+        BlockPos pos = new BlockPos(x, y, z);
+        if (!level.isLoaded(pos)) {
+            ctx.getSource().sendFailure(Component.translatable(
+                    "commands.factionswar.remote.deposit_unloaded"));
+            return 0;
+        }
+        String blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                .getKey(level.getBlockState(pos).getBlock()).toString();
+        if (!dev.factions.war.remote.OreDrops.isOre(blockId)) {
+            ctx.getSource().sendFailure(Component.translatable(
+                    "commands.factionswar.remote.deposit_not_ore", blockId));
+            return 0;
+        }
+        FactionManager.data(ctx.getSource().getServer())
+                .getOrCreateWorldData(id).addDeposit(level.dimension(), pos);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.remote.deposit_done", blockId, pos.toShortString()), true);
+        return 1;
     }
 
     private static int families(CommandContext<CommandSourceStack> ctx, String id) {
