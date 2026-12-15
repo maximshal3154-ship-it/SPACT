@@ -87,5 +87,7 @@
   "commands.factionswar.district.entry": "  %s @ %s %s (radius %s)",
   "faction.road_planned": "A road was planned",
   "faction.road_completed": "A road was completed",
-  "faction.road_upgraded": "A road was upgraded after heavy use"
+  "faction.road_upgraded": "A road was upgraded after heavy use",
+  "commands.factionswar.structures.header": "Registered structures of %s: %s",
+  "commands.factionswar.structures.entry": "  %s: %s"
 }

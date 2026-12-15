@@ -32,6 +32,7 @@ public class FactionWorldData {
     private final Map<ResourceKey<Level>, Map<BlockPos, UUID>> bedClaims = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<BlockPos, UUID>> businessOwners = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<BlockPos, String>> businessNames = new HashMap<>();
+    private final Map<ResourceKey<Level>, Map<BlockPos, String>> structures = new HashMap<>();
     private final Map<String, dev.factions.war.family.Family> families = new HashMap<>();
     private final Map<UUID, String> familyOf = new HashMap<>();
     private final Map<UUID, UUID> partners = new HashMap<>();
@@ -184,6 +185,40 @@ public class FactionWorldData {
     @Nullable
     public String businessNameAt(ResourceKey<Level> dim, BlockPos pos) {
         return businessNames.getOrDefault(dim, Map.of()).get(pos.immutable());
+    }
+
+    // --- structure registry (spec 24.1: player-built functional blocks) -------
+
+    public void addStructure(ResourceKey<Level> dim, BlockPos pos, String kind) {
+        Map<BlockPos, String> byPos = structures.computeIfAbsent(dim, k -> new HashMap<>());
+        String prev = byPos.put(pos.immutable(), kind);
+        if (prev == null || !prev.equals(kind)) {
+            setDirtyInternal();
+        }
+    }
+
+    public void removeStructure(ResourceKey<Level> dim, BlockPos pos) {
+        Map<BlockPos, String> byPos = structures.get(dim);
+        if (byPos != null && byPos.remove(pos.immutable()) != null) {
+            setDirtyInternal();
+        }
+    }
+
+    @Nullable
+    public String structureAt(ResourceKey<Level> dim, BlockPos pos) {
+        return structures.getOrDefault(dim, Map.of()).get(pos.immutable());
+    }
+
+    public Map<ResourceKey<Level>, Map<BlockPos, String>> structuresByDim() {
+        return structures;
+    }
+
+    public int structureCount() {
+        return structures.values().stream().mapToInt(Map::size).sum();
+    }
+
+    public Map<ResourceKey<Level>, Map<BlockPos, UUID>> allBedClaims() {
+        return bedClaims;
     }
 
     /** The bed a member claimed as housing, in any dimension. */
@@ -352,6 +387,17 @@ public class FactionWorldData {
             }
         }
         tag.put("businesses", biz);
+        ListTag structs = new ListTag();
+        for (Map.Entry<ResourceKey<Level>, Map<BlockPos, String>> e : structures.entrySet()) {
+            for (Map.Entry<BlockPos, String> c : e.getValue().entrySet()) {
+                CompoundTag t = new CompoundTag();
+                t.putString("dim", e.getKey().location().toString());
+                t.put("pos", LongTag.valueOf(c.getKey().asLong()));
+                t.putString("kind", c.getValue());
+                structs.add(t);
+            }
+        }
+        tag.put("structures", structs);
         ListTag siteTags = new ListTag();
         for (dev.factions.war.build.ConstructionSite s : sites) {
             siteTags.add(s.save(registries));
@@ -428,6 +474,14 @@ public class FactionWorldData {
                 if (!t.getString("name").isBlank()) {
                     data.setBusinessName(dim, pos, t.getString("name"));
                 }
+            }
+        }
+        ListTag structs = tag.getList("structures", Tag.TAG_COMPOUND);
+        for (int i = 0; i < structs.size(); i++) {
+            CompoundTag t = structs.getCompound(i);
+            ResourceKey<Level> dim = parseDim(t.getString("dim"));
+            if (dim != null && !t.getString("kind").isBlank()) {
+                data.addStructure(dim, BlockPos.of(t.getLong("pos")), t.getString("kind"));
             }
         }
         ListTag siteTags = tag.getList("sites", Tag.TAG_COMPOUND);

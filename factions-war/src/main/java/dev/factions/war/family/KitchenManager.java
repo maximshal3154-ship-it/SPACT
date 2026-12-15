@@ -6,6 +6,7 @@ import dev.factions.war.faction.Faction;
 import dev.factions.war.faction.FactionSaveData;
 import dev.factions.war.member.MemberProfile;
 import dev.factions.war.faction.FactionWorldData;
+import dev.factions.war.infra.StructureScanner;
 import dev.factions.war.sim.BrainManager;
 import dev.factions.war.sim.NpcBrain;
 import net.minecraft.core.BlockPos;
@@ -191,7 +192,10 @@ public final class KitchenManager {
                              FactionWorldData worldData, BlockPos bed,
                              KitchenState state, long now) {
         if (state.kitchen == null || !isFurnace(level, state.kitchen)) {
-            state.kitchen = findNear(level, bed, 10, true);
+            BlockPos registered = StructureScanner.nearest(level, worldData, bed,
+                    100.0, StructureScanner.FURNACE, StructureScanner.SMOKER,
+                    StructureScanner.BLAST_FURNACE);
+            state.kitchen = registered != null ? registered : findNear(level, bed, 10, true);
         }
         if (state.kitchen == null) {
             state.coolUntil = now + 3600;

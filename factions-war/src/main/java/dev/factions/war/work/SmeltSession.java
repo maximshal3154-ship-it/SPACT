@@ -2,6 +2,7 @@ package dev.factions.war.work;
 
 import dev.factions.war.economy.StorageManager;
 import dev.factions.war.faction.FactionWorldData;
+import dev.factions.war.infra.StructureScanner;
 import dev.factions.war.member.MemberProfile;
 import dev.factions.war.sim.NpcBrain;
 import net.minecraft.core.BlockPos;
@@ -74,6 +75,14 @@ public class SmeltSession implements WorkSession {
             phase = Phase.TAKE;
             return;
         }
+        BlockPos registered = StructureScanner.nearest(level, worldData, mob.blockPosition(),
+                32.0 * 32.0, StructureScanner.FURNACE, StructureScanner.SMOKER,
+                StructureScanner.BLAST_FURNACE);
+        if (registered != null) {
+            furnace = registered;
+            phase = Phase.TAKE;
+            return;
+        }
         BlockPos storage = worldData.nearestStorage(level.dimension(), mob.blockPosition());
         if (storage == null) {
             phase = Phase.IDLE;
@@ -107,7 +116,9 @@ public class SmeltSession implements WorkSession {
 
     private static boolean isFurnace(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        return state.getBlock() instanceof net.minecraft.world.level.block.FurnaceBlock
+        return (state.getBlock() instanceof net.minecraft.world.level.block.FurnaceBlock
+                || state.is(net.minecraft.world.level.block.Blocks.SMOKER)
+                || state.is(net.minecraft.world.level.block.Blocks.BLAST_FURNACE))
                 && level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity;
     }
 

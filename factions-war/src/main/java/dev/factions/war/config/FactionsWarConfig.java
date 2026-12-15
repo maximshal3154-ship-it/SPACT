@@ -178,6 +178,14 @@ public final class FactionsWarConfig {
             .comment("Road cells one upkeep pass verifies per edge.")
             .defineInRange("roadRepairScan", 64, 8, 4096);
 
+    public static final ModConfigSpec.IntValue STRUCTURE_SCAN_INTERVAL = BUILDER
+            .comment("Ticks between structure-registry scan passes (stage 10).")
+            .defineInRange("structureScanInterval", 600, 20, 1728000);
+
+    public static final ModConfigSpec.IntValue STRUCTURE_SCAN_RADIUS = BUILDER
+            .comment("Radius (blocks) scanned around each anchor for functional blocks.")
+            .defineInRange("structureScanRadius", 24, 4, 64);
+
     public static final ModConfigSpec.BooleanValue DEBUG_LOGGING = BUILDER
             .comment("Verbose diagnostic logging.")
             .define("debugLogging", false);

@@ -87,5 +87,7 @@
   "commands.factionswar.district.entry": "  %s @ %s %s (радиус %s)",
   "faction.road_planned": "Запланирована дорога",
   "faction.road_completed": "Дорога построена",
-  "faction.road_upgraded": "Дорога улучшена из-за высокой нагрузки"
+  "faction.road_upgraded": "Дорога улучшена из-за высокой нагрузки",
+  "commands.factionswar.structures.header": "Зарегистрированные постройки %s: %s",
+  "commands.factionswar.structures.entry": "  %s: %s"
 }

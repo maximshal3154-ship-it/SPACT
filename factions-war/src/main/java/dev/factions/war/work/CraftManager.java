@@ -1,6 +1,7 @@
 package dev.factions.war.work;
 
 import dev.factions.war.faction.FactionWorldData;
+import dev.factions.war.infra.StructureScanner;
 import dev.factions.war.sim.NpcBrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -116,7 +117,7 @@ public final class CraftManager {
         if (recipe == null) {
             return false;
         }
-        if (recipe.needsTable() && findTable(level, mob, 6) == null) {
+        if (recipe.needsTable() && findTable(level, mob, 6, worldData) == null) {
             return false;
         }
         boolean tookAnything = false;
@@ -148,7 +149,13 @@ public final class CraftManager {
     }
 
     @Nullable
-    private static BlockPos findTable(ServerLevel level, Mob mob, int radius) {
+    private static BlockPos findTable(ServerLevel level, Mob mob, int radius,
+                                      FactionWorldData worldData) {
+        BlockPos registered = StructureScanner.nearest(level, worldData, mob.blockPosition(),
+                (double) radius * radius, StructureScanner.CRAFTING_TABLE);
+        if (registered != null) {
+            return registered;
+        }
         BlockPos base = mob.blockPosition();
         for (BlockPos pos : BlockPos.betweenClosed(base.offset(-radius, -1, -radius),
                 base.offset(radius, 1, radius))) {

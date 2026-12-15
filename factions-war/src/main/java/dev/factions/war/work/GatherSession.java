@@ -2,6 +2,7 @@ package dev.factions.war.work;
 
 import dev.factions.war.config.FactionsWarConfig;
 import dev.factions.war.faction.FactionWorldData;
+import dev.factions.war.infra.WorldProtection;
 import dev.factions.war.member.MemberProfile;
 import dev.factions.war.economy.StorageManager;
 import net.minecraft.core.BlockPos;
@@ -171,7 +172,11 @@ public class GatherSession implements WorkSession {
             BlockPos pos = anchor.offset(scanX, scanY, scanZ);
             BlockState state = level.getBlockState(pos);
             if (targetPredicate.test(state)) {
-                if (useDeposits) {
+                boolean axeProtected = tool == ToolKind.AXE
+                        && WorldProtection.protectedAt(level, pos);
+                if (axeProtected) {
+                    target = null;
+                } else if (useDeposits) {
                     worldData.addDeposit(level.dimension(), pos);
                 } else {
                     target = pos.immutable();
@@ -296,6 +301,10 @@ public class GatherSession implements WorkSession {
             abandonTarget();
             return;
         }
+        if (tool == ToolKind.AXE && WorldProtection.protectedAt(level, target)) {
+            abandonTarget();
+            return;
+        }
         if (!hasTool(mob)) {
             phase = Phase.GET_TOOL;
             return;
@@ -306,8 +315,16 @@ public class GatherSession implements WorkSession {
             return;
         }
         if (dist > 6.25) {
-            mob.getNavigation().moveTo(target.getX() + 0.5, target.getY() + 0.5,
-                    target.getZ() + 0.5, 1.1);
+            boolean moving = mob.getNavigation().moveTo(target.getX() + 0.5,
+                    target.getY() + 0.5, target.getZ() + 0.5, 1.1);
+            if (!moving || mob.getNavigation().isDone()) {
+                if (++stuckTicks >= 6) {
+                    stuckTicks = 0;
+                    abandonTarget();
+                }
+            } else {
+                stuckTicks = 0;
+            }
             return;
         }
         mob.getNavigation().stop();

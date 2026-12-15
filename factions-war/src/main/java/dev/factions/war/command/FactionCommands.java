@@ -122,6 +122,9 @@ public final class FactionCommands {
                         .executes(ctx -> infraShow(ctx, StringArgumentType.getString(ctx, "id")))));
         root.then(roadNode());
         root.then(districtNode());
+        root.then(Commands.literal("structures")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> structures(ctx, StringArgumentType.getString(ctx, "id")))));
 
         dispatcher.register(root);
     }
@@ -180,6 +183,29 @@ public final class FactionCommands {
     }
 
     // --- subcommands --------------------------------------------------------
+
+    private static int structures(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        FactionWorldData worldData = FactionManager.data(src.getServer())
+                .getOrCreateWorldData(id);
+        Map<String, Integer> counts = new java.util.TreeMap<>();
+        for (Map<BlockPos, String> byPos : worldData.structuresByDim().values()) {
+            for (String kind : byPos.values()) {
+                counts.merge(kind, 1, Integer::sum);
+            }
+        }
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.structures.header", f.name(), worldData.structureCount()), false);
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.structures.entry", e.getKey(), e.getValue()), false);
+        }
+        return worldData.structureCount();
+    }
 
     private static int infraShow(CommandContext<CommandSourceStack> ctx, String id) {
         Faction f = requireFaction(ctx, id);

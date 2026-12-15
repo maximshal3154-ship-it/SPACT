@@ -36,6 +36,7 @@ public final class BrainManager {
     private static long settlementCooldown = 1;
     private static long constructionCooldown = 1;
     private static long infraCooldown = 1;
+    private static long structureCooldown = 1;
 
     private static final class Entry {
         final NpcBrain brain;
@@ -144,6 +145,11 @@ public final class BrainManager {
         if (--infraCooldown <= 0) {
             infraCooldown = 200;
             dev.factions.war.infra.RoadManager.tick(server);
+        }
+
+        if (--structureCooldown <= 0) {
+            structureCooldown = Math.max(20, FactionsWarConfig.STRUCTURE_SCAN_INTERVAL.get());
+            dev.factions.war.infra.StructureScanner.tick(server);
         }
     }
 
