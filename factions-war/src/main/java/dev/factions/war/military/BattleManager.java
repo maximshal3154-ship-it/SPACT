@@ -250,8 +250,14 @@ public final class BattleManager {
         if (items <= 0) {
             return;
         }
+        Faction defender = data.getFaction(defenderId);
+        if (defender != null) {
+            // What is taken from a foreign civilization is stolen property
+            // (user request): the victim remembers and may seek revenge.
+            defender.addGrudge(attackerId, items);
+        }
         data.addChronicleEvent(new ChronicleEvent(now, ChronicleEvent.TYPE_STORAGE,
-                "faction.storage_looted", List.of(attackerId, defenderId),
+                "faction.owned_stolen", List.of(attackerId, defenderId),
                 pos.getX() + " " + pos.getY() + " " + pos.getZ() + " items " + items));
     }
 

@@ -149,6 +149,9 @@ public final class FactionCommands {
         root.then(Commands.literal("styles")
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> styles(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(taskNode());
+        root.then(brainNode());
+        root.then(colonyNode());
         root.then(Commands.literal("debug").executes(FactionCommands::debug));
         root.then(Commands.literal("infra")
                 .then(Commands.argument("id", StringArgumentType.string())
@@ -1328,6 +1331,160 @@ public final class FactionCommands {
         final String key = "commands.factionswar.build." + result;
         src.sendFailure(Component.translatable(key, type));
         return 0;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> taskNode() {
+        return Commands.literal("task")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .then(Commands.literal("build")
+                                .then(Commands.argument("type", StringArgumentType.string())
+                                        .executes(ctx -> taskCommand(ctx,
+                                                StringArgumentType.getString(ctx, "id"),
+                                                "build:" + StringArgumentType.getString(ctx, "type")))))
+                        .then(Commands.literal("mobilize")
+                                .executes(ctx -> taskCommand(ctx,
+                                        StringArgumentType.getString(ctx, "id"), "mobilize")))
+                        .then(Commands.literal("demobilize")
+                                .executes(ctx -> taskCommand(ctx,
+                                        StringArgumentType.getString(ctx, "id"), "demobilize")))
+                        .then(Commands.literal("peace")
+                                .then(Commands.argument("other", StringArgumentType.string())
+                                        .executes(ctx -> taskCommand(ctx,
+                                                StringArgumentType.getString(ctx, "id"),
+                                                "peace:" + StringArgumentType.getString(ctx, "other")))))
+                        .then(Commands.literal("war")
+                                .then(Commands.argument("other", StringArgumentType.string())
+                                        .executes(ctx -> taskCommand(ctx,
+                                                StringArgumentType.getString(ctx, "id"),
+                                                "war:" + StringArgumentType.getString(ctx, "other"))))));
+    }
+
+    private static int taskCommand(CommandContext<CommandSourceStack> ctx, String id, String task) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null || !requireKing(ctx, f)) {
+            return 0;
+        }
+        String[] parts = task.split(":", 2);
+        String head = parts[0];
+        String arg = parts.length > 1 ? parts[1] : "";
+        boolean valid = switch (head) {
+            case "build" -> dev.factions.war.build.Blueprints.byName(arg) != null;
+            case "mobilize", "demobilize" -> true;
+            case "peace", "war" -> !arg.isBlank() && !arg.equals(id)
+                    && requireFaction(ctx, arg) != null;
+            default -> false;
+        };
+        if (!valid) {
+            ctx.getSource().sendFailure(Component.translatable(
+                    "commands.factionswar.task.unknown", task));
+            return 0;
+        }
+        FactionManager.data(ctx.getSource().getServer()).getOrCreateWorldData(id)
+                .queueBrainTask(task);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.task.queued", f.name(), task), true);
+        return 1;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> brainNode() {
+        return Commands.literal("brain")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> brainCommand(ctx,
+                                StringArgumentType.getString(ctx, "id"))));
+    }
+
+    private static int brainCommand(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.brain.header", f.name(), f.civNumber()), false);
+        float[] scores = dev.factions.war.ai.FactionBrainManager.lastScores(id);
+        String action = dev.factions.war.ai.FactionBrainManager.lastActionName(id);
+        if (scores != null && action != null) {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.brain.action", action), false);
+            for (int k = 0; k < scores.length && k < dev.factions.war.ai.FactionBrain.ACTION_NAMES.size(); k++) {
+                final int idx = k;
+                src.sendSuccess(() -> Component.translatable(
+                        "commands.factionswar.brain.score",
+                        dev.factions.war.ai.FactionBrain.ACTION_NAMES.get(idx),
+                        String.format("%.2f", scores[idx])), false);
+            }
+        } else {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.brain.idle"), false);
+        }
+        java.util.List<String> tasks = FactionManager.data(src.getServer())
+                .getWorldData(id) == null
+                ? java.util.List.of()
+                : FactionManager.data(src.getServer()).getWorldData(id).brainTasks();
+        if (tasks.isEmpty()) {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.brain.tasks_none"), false);
+        } else {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.brain.tasks", String.join(", ", tasks)), false);
+        }
+        return 1;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> colonyNode() {
+        return Commands.literal("colony")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> colonyList(ctx, StringArgumentType.getString(ctx, "id")))
+                        .then(Commands.literal("found")
+                                .then(Commands.argument("type", StringArgumentType.string())
+                                        .executes(ctx -> colonyFound(ctx,
+                                                StringArgumentType.getString(ctx, "id"),
+                                                StringArgumentType.getString(ctx, "type"))))));
+    }
+
+    private static int colonyList(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        var colonies = FactionManager.data(ctx.getSource().getServer())
+                .getOrCreateWorldData(id).colonies();
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.colony.header", f.name(), colonies.size()), false);
+        for (dev.factions.war.colony.Colony c : colonies) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.colony.entry",
+                    c.type().name().toLowerCase(), c.id(),
+                    c.pos().getX() + " " + c.pos().getY() + " " + c.pos().getZ()), false);
+        }
+        return colonies.size();
+    }
+
+    private static int colonyFound(CommandContext<CommandSourceStack> ctx, String id, String type) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null || !requireKing(ctx, f)) {
+            return 0;
+        }
+        dev.factions.war.colony.ColonyType colonyType =
+                dev.factions.war.colony.ColonyType.parse(type);
+        if (colonyType == null) {
+            ctx.getSource().sendFailure(Component.translatable(
+                    "commands.factionswar.colony.unknown_type", type));
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        String error = dev.factions.war.colony.ColonyManager.found(
+                src.getServer(), FactionManager.data(src.getServer()),
+                f, FactionManager.data(src.getServer()).getOrCreateWorldData(id), colonyType);
+        if (error != null) {
+            src.sendFailure(Component.translatable(
+                    "commands.factionswar.colony." + error, colonyType.name().toLowerCase()));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.colony.founded", f.name(),
+                colonyType.name().toLowerCase()), true);
+        return 1;
     }
 
     private static int styles(CommandContext<CommandSourceStack> ctx, String id) {

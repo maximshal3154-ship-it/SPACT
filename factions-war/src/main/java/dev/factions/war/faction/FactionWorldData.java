@@ -46,7 +46,71 @@ public class FactionWorldData {
     private final dev.factions.war.remote.RemoteLedger remoteLedger =
             new dev.factions.war.remote.RemoteLedger();
     @Nullable
+    private net.minecraft.nbt.CompoundTag brainTag = null;
+    private final java.util.Deque<String> brainTasks = new java.util.ArrayDeque<>();
+    private final List<dev.factions.war.colony.Colony> colonies = new ArrayList<>();
+    @Nullable
     private Runnable dirtyHook = null;
+
+    /** Saved neural-network weights of the faction's AI brain, or null to seed a fresh one. */
+    @Nullable
+    public net.minecraft.nbt.CompoundTag brainTag() {
+        return brainTag;
+    }
+
+    public void setBrainTag(@Nullable net.minecraft.nbt.CompoundTag tag) {
+        this.brainTag = tag == null || tag.isEmpty() ? null : tag.copy();
+        setDirtyInternal();
+    }
+
+    /** Player-issued tasks the AI brain executes with priority (FIFO). */
+    public java.util.List<String> brainTasks() {
+        return java.util.List.copyOf(brainTasks);
+    }
+
+    public void queueBrainTask(String task) {
+        brainTasks.addLast(task);
+        setDirtyInternal();
+    }
+
+    @Nullable
+    public String pollBrainTask() {
+        String task = brainTasks.pollFirst();
+        if (task != null) {
+            setDirtyInternal();
+        }
+        return task;
+    }
+
+    /** Claimed outposts (spec 14.1, user request): production, mining, agricultural, universal. */
+    public List<dev.factions.war.colony.Colony> colonies() {
+        return java.util.Collections.unmodifiableList(colonies);
+    }
+
+    public void addColony(dev.factions.war.colony.Colony colony) {
+        colonies.add(colony);
+        setDirtyInternal();
+    }
+
+    /** Ore deposits known to the faction in a dimension (mining colony anchors). */
+    public List<BlockPos> knownDeposits(ResourceKey<Level> dim) {
+        return dev.factions.war.faction.FactionWorldData.this.deposits
+                .getOrDefault(dim, java.util.List.of());
+    }
+
+    /** Merges another faction's world data into this one (union, user request). */
+    public void absorbFrom(FactionWorldData other) {
+        for (Map.Entry<ResourceKey<Level>, Set<BlockPos>> e : other.storages.entrySet()) {
+            storages.computeIfAbsent(e.getKey(), k -> new HashSet<>()).addAll(e.getValue());
+        }
+        for (Map.Entry<ResourceKey<Level>, List<BlockPos>> e : other.deposits.entrySet()) {
+            deposits.computeIfAbsent(e.getKey(), k -> new ArrayList<>()).addAll(e.getValue());
+        }
+        sites.addAll(other.sites);
+        colonies.addAll(other.colonies);
+        militia.addAll(other.militia);
+        setDirtyInternal();
+    }
 
     /** Deferred work while the settlement is unloaded (stage 17, spec 32). */
     public dev.factions.war.remote.RemoteLedger remoteLedger() {
@@ -486,6 +550,23 @@ public class FactionWorldData {
         tag.put("militia", militiaTags);
         tag.putInt("pendingPay", pendingProducerPay);
         tag.put("remote", remoteLedger.save(registries));
+        if (brainTag != null) {
+            tag.put("brain", brainTag);
+        }
+        if (!brainTasks.isEmpty()) {
+            net.minecraft.nbt.ListTag tasks = new net.minecraft.nbt.ListTag();
+            for (String t : brainTasks) {
+                tasks.add(net.minecraft.nbt.StringTag.valueOf(t));
+            }
+            tag.put("brainTasks", tasks);
+        }
+        if (!colonies.isEmpty()) {
+            net.minecraft.nbt.ListTag colonyTags = new net.minecraft.nbt.ListTag();
+            for (dev.factions.war.colony.Colony c : colonies) {
+                colonyTags.add(c.save(registries));
+            }
+            tag.put("colonies", colonyTags);
+        }
         return tag;
     }
 
@@ -595,6 +676,24 @@ public class FactionWorldData {
         data.pendingProducerPay = Math.max(0, tag.getInt("pendingPay"));
         if (tag.contains("remote")) {
             data.remoteLedger.copyFrom(dev.factions.war.remote.RemoteLedger.load(tag.getCompound("remote")));
+        }
+        if (tag.contains("brain")) {
+            data.brainTag = tag.getCompound("brain").copy();
+        }
+        ListTag taskTags = tag.getList("brainTasks", Tag.TAG_STRING);
+        for (int i = 0; i < taskTags.size(); i++) {
+            String t = taskTags.getString(i);
+            if (!t.isBlank()) {
+                data.brainTasks.addLast(t);
+            }
+        }
+        ListTag colonyTags = tag.getList("colonies", Tag.TAG_COMPOUND);
+        for (int i = 0; i < colonyTags.size(); i++) {
+            dev.factions.war.colony.Colony c =
+                    dev.factions.war.colony.Colony.load(colonyTags.getCompound(i), registries);
+            if (c != null) {
+                data.colonies.add(c);
+            }
         }
         return data;
     }

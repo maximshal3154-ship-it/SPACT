@@ -35,6 +35,7 @@ public final class BrainManager {
     private static long kitchenCooldown = 1;
     private static long settlementCooldown = 1;
     private static long constructionCooldown = 1;
+    private static long autoBuildCooldown = 1;
     private static long infraCooldown = 1;
     private static long structureCooldown = 1;
     private static long caravanCooldown = 1;
@@ -146,6 +147,15 @@ public final class BrainManager {
         if (--constructionCooldown <= 0) {
             constructionCooldown = 200;
             dev.factions.war.build.ConstructionManager.tick(server);
+        }
+
+        if (--autoBuildCooldown <= 0) {
+            autoBuildCooldown = Math.max(100, FactionsWarConfig.AUTO_BUILD_INTERVAL.get());
+            if (FactionsWarConfig.BRAIN_ENABLED.get()) {
+                dev.factions.war.ai.FactionBrainManager.tick(server);
+            } else {
+                dev.factions.war.build.AutoBuildPlanner.tick(server);
+            }
         }
 
         if (--infraCooldown <= 0) {

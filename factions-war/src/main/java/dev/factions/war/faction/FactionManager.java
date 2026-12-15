@@ -2,6 +2,7 @@ package dev.factions.war.faction;
 
 import dev.factions.war.chronicle.ChronicleEvent;
 import dev.factions.war.diplomacy.DiplomacyManager;
+import dev.factions.war.faction.FactionWorldData;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.ResourceKey;
@@ -35,6 +36,7 @@ public final class FactionManager {
         FactionSaveData data = data(server);
         long time = server.overworld().getGameTime();
         Faction faction = new Faction(id, name, description, color, time);
+        faction.setCivNumber(data.nextCivNumber());
         faction.setLeader(leader);
         if (leader != null) {
             faction.addMember(leader);
@@ -60,6 +62,44 @@ public final class FactionManager {
                 List.of(id.value()),
                 capitalPos == null ? "" : capitalPos.getX() + " " + capitalPos.getY() + " " + capitalPos.getZ()));
         return faction;
+    }
+
+    /**
+     * Two civilizations merge into one (user request: unions as a war endgame):
+     * members, storages, sites, deposits, colonies and militia move to the
+     * absorber; the absorbed faction ceases to exist. Only AI factions may
+     * unite, and only without unresolved grudges.
+     */
+    public static boolean union(MinecraftServer server, FactionSaveData data,
+                                String absorberId, String absorbedId) {
+        Faction absorber = data.getFaction(absorberId);
+        Faction absorbed = data.getFaction(absorbedId);
+        if (absorber == null || absorbed == null || absorberId.equals(absorbedId)) {
+            return false;
+        }
+        if (absorber.isPlayerKingdom() || absorbed.isPlayerKingdom()) {
+            return false;
+        }
+        absorber.transferMembersFrom(absorbed);
+        for (UUID memberId : absorbed.members()) {
+            dev.factions.war.member.MemberProfile profile = data.profiles().get(memberId);
+            if (profile != null) {
+                profile.setFactionId(absorberId);
+            }
+        }
+        FactionWorldData from = data.getWorldData(absorbedId);
+        if (from != null) {
+            FactionWorldData into = data.getOrCreateWorldData(absorberId);
+            into.absorbFrom(from);
+        }
+        data.addChronicleEvent(new ChronicleEvent(
+                server.overworld().getGameTime(),
+                ChronicleEvent.TYPE_TREATY,
+                "faction.union_formed",
+                List.of(absorberId, absorbedId),
+                ""));
+        data.removeFaction(absorbedId);
+        return true;
     }
 
     /** Joins an entity to a faction; returns false when faction or entity is invalid. */

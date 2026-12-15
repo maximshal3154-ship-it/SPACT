@@ -10,7 +10,9 @@ import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +38,8 @@ public class Faction {
     public static final String NBT_MODE = "mode";
     public static final String NBT_DYNASTY = "dynasty";
     public static final String NBT_UNREST_PASSES = "unrestPasses";
+    public static final String NBT_CIV_NUMBER = "civNumber";
+    public static final String NBT_GRUDGES = "grudges";
 
     private final FactionId id;
     private String name;
@@ -63,6 +67,10 @@ public class Faction {
     private GovernanceMode governanceMode = GovernanceMode.AUTONOMOUS;
     private String dynasty = "";
     private int unrestPasses;
+    private int civNumber;
+
+    /** Offender faction id -> stolen item count; a long memory fuels revenge (user request). */
+    private final Map<String, Integer> grudges = new HashMap<>();
 
     public Faction(FactionId id, String name, String description, int color, long createdAt) {
         this.id = Objects.requireNonNull(id, "id");
@@ -196,6 +204,41 @@ public class Faction {
         return unrestPasses;
     }
 
+    /** Civilizations are numbered in founding order; each also owns a color. */
+    public int civNumber() {
+        return civNumber;
+    }
+
+    public void setCivNumber(int number) {
+        this.civNumber = Math.max(0, number);
+    }
+
+    public void addGrudge(String offenderId, int stolenItems) {
+        if (offenderId == null || offenderId.isBlank() || stolenItems <= 0) {
+            return;
+        }
+        grudges.merge(offenderId, stolenItems, Integer::sum);
+    }
+
+    public int grudgeFor(String offenderId) {
+        return offenderId == null ? 0 : grudges.getOrDefault(offenderId, 0);
+    }
+
+    public Map<String, Integer> grudges() {
+        return Map.copyOf(grudges);
+    }
+
+    public void clearGrudge(String offenderId) {
+        grudges.remove(offenderId);
+    }
+
+    public void transferMembersFrom(Faction other) {
+        members.addAll(other.members);
+        if (leader == null && other.leader != null) {
+            leader = other.leader;
+        }
+    }
+
     public void setUnrestPasses(int passes) {
         this.unrestPasses = Math.max(0, passes);
     }
@@ -230,6 +273,14 @@ public class Faction {
             tag.putString(NBT_DYNASTY, dynasty);
         }
         tag.putInt(NBT_UNREST_PASSES, unrestPasses);
+        tag.putInt(NBT_CIV_NUMBER, civNumber);
+        if (!grudges.isEmpty()) {
+            CompoundTag g = new CompoundTag();
+            for (Map.Entry<String, Integer> e : grudges.entrySet()) {
+                g.putInt(e.getKey(), e.getValue());
+            }
+            tag.put(NBT_GRUDGES, g);
+        }
         return tag;
     }
 
@@ -253,6 +304,13 @@ public class Faction {
             }
             f.dynasty = tag.contains(NBT_DYNASTY) ? tag.getString(NBT_DYNASTY) : "";
             f.unrestPasses = tag.contains(NBT_UNREST_PASSES) ? tag.getInt(NBT_UNREST_PASSES) : 0;
+            f.civNumber = tag.contains(NBT_CIV_NUMBER) ? tag.getInt(NBT_CIV_NUMBER) : 0;
+            if (tag.contains(NBT_GRUDGES)) {
+                CompoundTag g = tag.getCompound(NBT_GRUDGES);
+                for (String key : g.getAllKeys()) {
+                    f.grudges.put(key, g.getInt(key));
+                }
+            }
             if (tag.hasUUID(NBT_LEADER)) {
                 f.leader = tag.getUUID(NBT_LEADER);
             }

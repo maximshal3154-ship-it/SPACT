@@ -31,6 +31,7 @@ public class FactionSaveData extends SavedData {
     private final Map<String, FactionWorldData> worldData = new HashMap<>();
     private final List<ChronicleEvent> chronicle = new ArrayList<>();
     private int chronicleLimit = 1000;
+    private int nextCivNumber = 1;
 
     public FactionWorldData getOrCreateWorldData(String factionId) {
         return worldData.computeIfAbsent(factionId, k -> {
@@ -60,6 +61,14 @@ public class FactionSaveData extends SavedData {
     @Nullable
     public Faction getFaction(String id) {
         return factions.get(id);
+    }
+
+    /** Civilizations get numbered in founding order (user request). */
+    public int nextCivNumber() {
+        int n = nextCivNumber;
+        nextCivNumber++;
+        setDirty();
+        return n;
     }
 
     public boolean removeFaction(String id) {
@@ -154,6 +163,7 @@ public class FactionSaveData extends SavedData {
         }
         tag.put("chronicle", chron);
         tag.putInt("chronicleLimit", chronicleLimit);
+        tag.putInt("nextCivNumber", nextCivNumber);
         return tag;
     }
 
@@ -199,6 +209,9 @@ public class FactionSaveData extends SavedData {
         }
         if (tag.contains("chronicleLimit")) {
             data.chronicleLimit = Math.max(10, tag.getInt("chronicleLimit"));
+        }
+        if (tag.contains("nextCivNumber")) {
+            data.nextCivNumber = Math.max(1, tag.getInt("nextCivNumber"));
         }
         return data;
     }

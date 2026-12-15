@@ -4,6 +4,7 @@ import dev.factions.war.chronicle.ChronicleEvent;
 import dev.factions.war.config.FactionsWarConfig;
 import dev.factions.war.economy.CurrencyPayout;
 import dev.factions.war.economy.StorageManager;
+import dev.factions.war.faction.Faction;
 import dev.factions.war.faction.FactionSaveData;
 import dev.factions.war.faction.FactionWorldData;
 import dev.factions.war.trade.CaravanPlanner;
@@ -52,6 +53,56 @@ public final class DiplomacyCouncil {
             }
         }
         WAR_PASSES.keySet().removeIf(pair -> !pairAtWar(data, pair));
+        tickUnions(server, data, ids, now);
+    }
+
+    /**
+     * Endgame of the civilization struggle (user request): two AI factions
+     * with a long alliance and no grudges unite into one civilization.
+     */
+    private static void tickUnions(MinecraftServer server, FactionSaveData data,
+                                   List<String> ids, long now) {
+        if (!FactionsWarConfig.UNION_ENABLED.get()) {
+            return;
+        }
+        int threshold = FactionsWarConfig.UNION_RELATION.get();
+        for (int i = 0; i < ids.size(); i++) {
+            for (int j = i + 1; j < ids.size(); j++) {
+                String a = ids.get(i);
+                String b = ids.get(j);
+                if (data.diplomacy().state(a, b) != DiplomacyState.ALLIANCE) {
+                    continue;
+                }
+                int relation = data.diplomacy().relation(a, b);
+                Faction fa = data.getFaction(a);
+                Faction fb = data.getFaction(b);
+                if (fa == null || fb == null) {
+                    continue;
+                }
+                boolean grudge = fa.grudgeFor(b) > 0 || fb.grudgeFor(a) > 0;
+                boolean playerInvolved = fa.isPlayerKingdom() || fb.isPlayerKingdom();
+                boolean atWarAnyone = atWar(data, a) || atWar(data, b);
+                if (!UnionPolicy.canUnion(relation, threshold, atWarAnyone,
+                        grudge ? 1 : 0, playerInvolved)) {
+                    continue;
+                }
+                String[] pair = UnionPolicy.pickAbsorber(a, fa.members().size(),
+                        b, fb.members().size());
+                if (dev.factions.war.faction.FactionManager.union(server, data, pair[0], pair[1])) {
+                    return;
+                }
+            }
+        }
+    }
+
+    private static boolean atWar(FactionSaveData data, String factionId) {
+        for (String otherId : data.factions().keySet()) {
+            if (!otherId.equals(factionId)
+                    && data.diplomacy().state(factionId, otherId).isAtWar()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean pairAtWar(FactionSaveData data, String pair) {

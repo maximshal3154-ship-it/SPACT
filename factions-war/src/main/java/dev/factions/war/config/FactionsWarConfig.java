@@ -122,6 +122,34 @@ public final class FactionsWarConfig {
             .comment("Builders physically raise blueprints (town hall, castle) from real stored blocks.")
             .define("constructionEnabled", true);
 
+    public static final ModConfigSpec.BooleanValue AUTO_BUILD_ENABLED = BUILDER
+            .comment("Faction councils autonomously decide what to build and where (spec 12, 15.2); MANUAL governance mode is exempt.")
+            .define("autoBuildEnabled", true);
+
+    public static final ModConfigSpec.IntValue AUTO_BUILD_INTERVAL = BUILDER
+            .comment("Ticks between autonomous construction-planning passes.")
+            .defineInRange("autoBuildIntervalTicks", 1200, 100, 1728000);
+
+    public static final ModConfigSpec.IntValue AUTO_BUILD_WALL_MIN_MEMBERS = BUILDER
+            .comment("Population a faction needs before its council walls in the settlement outside of war.")
+            .defineInRange("autoBuildWallMinMembers", 6, 1, 200);
+
+    public static final ModConfigSpec.BooleanValue BRAIN_ENABLED = BUILDER
+            .comment("Each faction is run by a small neural-network brain that scores actions, executes them and learns from outcomes (spec 31.1); when off, the fixed BuildNeedPolicy heuristic plans construction instead.")
+            .define("brainEnabled", true);
+
+    public static final ModConfigSpec.BooleanValue COLONIES_ENABLED = BUILDER
+            .comment("Factions found production, mining, agricultural or universal colonies when they grow (spec 14.1).")
+            .define("coloniesEnabled", true);
+
+    public static final ModConfigSpec.BooleanValue UNION_ENABLED = BUILDER
+            .comment("Allied AI civilizations may merge into one (user-requested endgame); grudges and player factions block it.")
+            .define("unionEnabled", true);
+
+    public static final ModConfigSpec.IntValue UNION_RELATION = BUILDER
+            .comment("Relation an AI pair needs before they unite into one civilization.")
+            .defineInRange("unionRelation", 85, 0, 100);
+
     public static final ModConfigSpec.IntValue PATHFIND_NODE_BUDGET = BUILDER
             .comment("Max pathfinding nodes per search (spec 34).")
             .defineInRange("pathfindNodeBudget", 4096, 64, 262144);
