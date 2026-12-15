@@ -71,5 +71,21 @@
   "commands.factionswar.buildings.entry": "  %s — %s @ %s",
   "commands.factionswar.buildings.state_done": "completed",
   "commands.factionswar.buildings.state_progress": "%s/%s blocks placed",
-  "faction.building_completed": "A building was completed"
+  "faction.building_completed": "A building was completed",
+  "commands.factionswar.infra.header": "Infrastructure of %s: %s nodes, %s roads",
+  "commands.factionswar.infra.node": "  node %s (%s) @ %s",
+  "commands.factionswar.infra.edge": "  road %s: %s -> %s, tier %s, %s/%s cells, condition %s%%, load %s",
+  "commands.factionswar.road.planned": "Road planned for %s (tier %s); builders will lay it from stored blocks",
+  "commands.factionswar.road.no_path": "No road path found between those points (lava, cliffs or too far).",
+  "commands.factionswar.road.exists": "A road between those nodes already exists.",
+  "commands.factionswar.road.disabled": "Roads are disabled in the config.",
+  "commands.factionswar.road.bad_tier": "Unknown road tier (trail | road | paved).",
+  "commands.factionswar.road.removed": "Road %s removed from the plan.",
+  "commands.factionswar.district.set": "District %s set at %s (radius %s).",
+  "commands.factionswar.district.bad_type": "Unknown district type. Types: %s",
+  "commands.factionswar.district.header": "Districts (%s):",
+  "commands.factionswar.district.entry": "  %s @ %s %s (radius %s)",
+  "faction.road_planned": "A road was planned",
+  "faction.road_completed": "A road was completed",
+  "faction.road_upgraded": "A road was upgraded after heavy use"
 }

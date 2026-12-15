@@ -36,6 +36,9 @@ public class FactionWorldData {
     private final Map<UUID, String> familyOf = new HashMap<>();
     private final Map<UUID, UUID> partners = new HashMap<>();
     private final List<dev.factions.war.build.ConstructionSite> sites = new ArrayList<>();
+    private dev.factions.war.infra.InfrastructureGraph infra =
+            new dev.factions.war.infra.InfrastructureGraph();
+    private final List<dev.factions.war.infra.District> districts = new ArrayList<>();
     private int pendingProducerPay = 0;
     @Nullable
     private Runnable dirtyHook = null;
@@ -203,6 +206,24 @@ public class FactionWorldData {
         setDirtyInternal();
     }
 
+    // --- infrastructure (spec 13.4) --------------------------------------------
+
+    public dev.factions.war.infra.InfrastructureGraph infra() {
+        return infra;
+    }
+
+    public void addDistrict(dev.factions.war.infra.District district) {
+        districts.removeIf(d -> d.type().equals(district.type())
+                && d.dim().equals(district.dim())
+                && d.center().distSqr(district.center()) < 4);
+        districts.add(district);
+        setDirtyInternal();
+    }
+
+    public List<dev.factions.war.infra.District> districts() {
+        return Collections.unmodifiableList(districts);
+    }
+
     public List<dev.factions.war.build.ConstructionSite> sites() {
         return Collections.unmodifiableList(sites);
     }
@@ -336,6 +357,8 @@ public class FactionWorldData {
             siteTags.add(s.save(registries));
         }
         tag.put("sites", siteTags);
+        tag.put("infra", infra.save());
+        tag.put("districts", dev.factions.war.infra.District.saveAll(districts));
         tag.putInt("pendingPay", pendingProducerPay);
         return tag;
     }
@@ -415,6 +438,10 @@ public class FactionWorldData {
                 data.sites.add(s);
             }
         }
+        data.infra = dev.factions.war.infra.InfrastructureGraph.load(
+                tag.getCompound("infra"));
+        data.districts.addAll(dev.factions.war.infra.District.loadAll(
+                tag.getList("districts", Tag.TAG_COMPOUND), registries));
         data.pendingProducerPay = Math.max(0, tag.getInt("pendingPay"));
         return data;
     }

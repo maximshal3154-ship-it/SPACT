@@ -8,6 +8,7 @@ import dev.factions.war.faction.FactionWorldData;
 import dev.factions.war.job.JobType;
 import dev.factions.war.member.MemberProfile;
 import dev.factions.war.work.GatherSession;
+import dev.factions.war.work.WorkSession;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
@@ -115,6 +116,12 @@ public class NpcBrain {
         }
         NpcNames.ensure(profile, mob.getUUID());
         FactionWorldData worldData = data.getOrCreateWorldData(faction.id().value());
+
+        if (mob.onGround()
+                && mob.getDeltaMovement().horizontalDistanceSqr() > 0.002
+                && FactionsWarConfig.ROADS_ENABLED.get()) {
+            worldData.infra().recordUse(level.dimension(), mob.blockPosition(), 64);
+        }
 
         foodNeed += interval;
         handleThreats(mob, level);
@@ -356,13 +363,20 @@ public class NpcBrain {
                 case LUMBERJACK -> GatherSession.lumberjack();
                 case FARMER -> GatherSession.farmer();
                 case SMITH -> new dev.factions.war.work.SmeltSession();
-                case BUILDER -> new dev.factions.war.work.BuildSession();
+                case BUILDER -> newSessionForBuilder(worldData, level, mob);
                 default -> null;
             };
             sessionJob = job;
         }
         if (session != null) {
             session.tick(server, level, mob, profile, carried, worldData);
+            if (job == JobType.BUILDER && "IDLE".equals(session.phaseDebug())) {
+                WorkSession other = alternateBuilderSession(worldData, level, mob, session);
+                if (other != null) {
+                    GatherSession.deliverCarried(server, level, mob, carried, worldData);
+                    session = other;
+                }
+            }
             if (!strollRemoved) {
                 strollRemoved = true;
                 mob.goalSelector.removeAllGoals(
@@ -377,6 +391,42 @@ public class NpcBrain {
         if (job != JobType.BUILDER) {
             dev.factions.war.work.CraftManager.tick(server, level, mob, this, worldData, idleEnough);
         }
+    }
+
+    /**
+     * Builders alternate between raising blueprints and road work (spec 13.3):
+     * whichever system has pending work takes the idle builder.
+     */
+    private dev.factions.war.work.WorkSession newSessionForBuilder(
+            FactionWorldData worldData, ServerLevel level, Mob mob) {
+        boolean sitesOpen = worldData.activeSites().stream()
+                .anyMatch(s -> s.dimension().equals(level.dimension()));
+        if (!sitesOpen && dev.factions.war.infra.RoadManager.hasWork(worldData,
+                level.dimension())) {
+            return new dev.factions.war.infra.RoadSession(profileFactionId(mob));
+        }
+        return new dev.factions.war.work.BuildSession();
+    }
+
+    @Nullable
+    private dev.factions.war.work.WorkSession alternateBuilderSession(
+            FactionWorldData worldData, ServerLevel level, Mob mob,
+            dev.factions.war.work.WorkSession current) {
+        boolean sitesOpen = worldData.activeSites().stream()
+                .anyMatch(s -> s.dimension().equals(level.dimension()));
+        boolean roadWork = dev.factions.war.infra.RoadManager.hasWork(worldData,
+                level.dimension());
+        if (current instanceof dev.factions.war.work.BuildSession && !sitesOpen && roadWork) {
+            return new dev.factions.war.infra.RoadSession(profileFactionId(mob));
+        }
+        if (current instanceof dev.factions.war.infra.RoadSession && sitesOpen) {
+            return new dev.factions.war.work.BuildSession();
+        }
+        return null;
+    }
+
+    private String profileFactionId(Mob mob) {
+        return dev.factions.war.member.MembershipAttachments.get(mob).factionId();
     }
 
     /** Called when the entity is gone: re-drop anything still carried. */

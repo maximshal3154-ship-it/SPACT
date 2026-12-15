@@ -35,6 +35,7 @@ public final class BrainManager {
     private static long kitchenCooldown = 1;
     private static long settlementCooldown = 1;
     private static long constructionCooldown = 1;
+    private static long infraCooldown = 1;
 
     private static final class Entry {
         final NpcBrain brain;
@@ -138,6 +139,11 @@ public final class BrainManager {
         if (--constructionCooldown <= 0) {
             constructionCooldown = 200;
             dev.factions.war.build.ConstructionManager.tick(server);
+        }
+
+        if (--infraCooldown <= 0) {
+            infraCooldown = 200;
+            dev.factions.war.infra.RoadManager.tick(server);
         }
     }
 

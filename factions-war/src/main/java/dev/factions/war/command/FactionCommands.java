@@ -11,6 +11,9 @@ import dev.factions.war.faction.Faction;
 import dev.factions.war.faction.FactionId;
 import dev.factions.war.faction.FactionManager;
 import dev.factions.war.faction.FactionSaveData;
+import dev.factions.war.faction.FactionWorldData;
+import dev.factions.war.infra.InfrastructureGraph;
+import dev.factions.war.infra.RoadManager;
 import dev.factions.war.job.JobType;
 import dev.factions.war.member.MemberProfile;
 import dev.factions.war.member.MembershipAttachments;
@@ -114,8 +117,52 @@ public final class FactionCommands {
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> buildings(ctx, StringArgumentType.getString(ctx, "id")))));
         root.then(Commands.literal("debug").executes(FactionCommands::debug));
+        root.then(Commands.literal("infra")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> infraShow(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(roadNode());
+        root.then(districtNode());
 
         dispatcher.register(root);
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> roadNode() {
+        LiteralArgumentBuilder<CommandSourceStack> build = Commands.literal("build")
+                .then(Commands.argument("from", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                        .then(Commands.argument("to", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                .executes(ctx -> roadBuild(ctx,
+                                        StringArgumentType.getString(ctx, "id"),
+                                        InfrastructureGraph.Tier.TRAIL))
+                                .then(Commands.argument("tier", StringArgumentType.string())
+                                        .executes(ctx -> roadBuild(ctx,
+                                                StringArgumentType.getString(ctx, "id"),
+                                                InfrastructureGraph.Tier.parse(
+                                                        StringArgumentType.getString(ctx, "tier")))))));
+        LiteralArgumentBuilder<CommandSourceStack> remove = Commands.literal("remove")
+                .then(Commands.argument("index", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0))
+                        .executes(ctx -> roadRemove(ctx,
+                                StringArgumentType.getString(ctx, "id"),
+                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "index"))));
+        return Commands.literal("road")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .then(build)
+                        .then(remove));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> districtNode() {
+        LiteralArgumentBuilder<CommandSourceStack> set = Commands.literal("set")
+                .then(Commands.argument("type", StringArgumentType.string())
+                        .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                .then(Commands.argument("radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
+                                        .executes(ctx -> districtSet(ctx,
+                                                StringArgumentType.getString(ctx, "id"),
+                                                StringArgumentType.getString(ctx, "type"))))));
+        LiteralArgumentBuilder<CommandSourceStack> list = Commands.literal("list")
+                .executes(ctx -> districtList(ctx, StringArgumentType.getString(ctx, "id")));
+        return Commands.literal("district")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .then(set)
+                        .then(list));
     }
 
     // --- helpers ------------------------------------------------------------
@@ -133,6 +180,116 @@ public final class FactionCommands {
     }
 
     // --- subcommands --------------------------------------------------------
+
+    private static int infraShow(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        InfrastructureGraph graph = FactionManager.data(src.getServer())
+                .getOrCreateWorldData(id).infra();
+        var nodes = graph.nodes();
+        var edges = graph.edges();
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.infra.header", f.name(), nodes.size(), edges.size()), false);
+        for (InfrastructureGraph.Node node : nodes) {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.infra.node", node.id(), node.kind(),
+                    node.pos().toShortString()), false);
+        }
+        for (int i = 0; i < edges.size(); i++) {
+            final int idx = i;
+            InfrastructureGraph.Edge e = edges.get(i);
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.infra.edge", idx, e.from(), e.to(),
+                    e.tier().name(), e.builtIndex(), e.length(),
+                    e.condition(), e.load()), false);
+        }
+        return edges.size();
+    }
+
+    private static int roadBuild(CommandContext<CommandSourceStack> ctx, String id,
+                                 @javax.annotation.Nullable InfrastructureGraph.Tier tier)
+            throws CommandSyntaxException {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        if (tier == null) {
+            ctx.getSource().sendFailure(Component.translatable(
+                    "commands.factionswar.road.bad_tier"));
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        ServerLevel level = src.getLevel();
+        BlockPos from = net.minecraft.commands.arguments.coordinates.BlockPosArgument
+                .getLoadedBlockPos(ctx, "from");
+        BlockPos to = net.minecraft.commands.arguments.coordinates.BlockPosArgument
+                .getLoadedBlockPos(ctx, "to");
+        FactionWorldData worldData = FactionManager.data(src.getServer())
+                .getOrCreateWorldData(id);
+        String result = RoadManager.planRoad(src.getServer(), f, worldData, level, from, to, tier);
+        if (RoadManager.STARTED.equals(result)) {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.road.planned", f.name(), tier.name()), true);
+            return 1;
+        }
+        src.sendFailure(Component.translatable("commands.factionswar.road." + result));
+        return 0;
+    }
+
+    private static int roadRemove(CommandContext<CommandSourceStack> ctx, String id, int index) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        FactionManager.data(ctx.getSource().getServer()).getOrCreateWorldData(id)
+                .infra().removeEdge(index);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.road.removed", index), true);
+        return 1;
+    }
+
+    private static int districtSet(CommandContext<CommandSourceStack> ctx, String id, String type)
+            throws CommandSyntaxException {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        if (!dev.factions.war.infra.District.TYPES.contains(type)) {
+            ctx.getSource().sendFailure(Component.translatable(
+                    "commands.factionswar.district.bad_type", String.join(", ",
+                            dev.factions.war.infra.District.TYPES)));
+            return 0;
+        }
+        ServerLevel level = ctx.getSource().getLevel();
+        BlockPos pos = net.minecraft.commands.arguments.coordinates.BlockPosArgument
+                .getLoadedBlockPos(ctx, "pos");
+        int radius = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "radius");
+        FactionManager.data(ctx.getSource().getServer()).getOrCreateWorldData(id)
+                .addDistrict(new dev.factions.war.infra.District(type, level.dimension(), pos, radius));
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.district.set", type, pos.toShortString(), radius), true);
+        return 1;
+    }
+
+    private static int districtList(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        var districts = FactionManager.data(ctx.getSource().getServer())
+                .getOrCreateWorldData(id).districts();
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.district.header", districts.size()), false);
+        for (var d : districts) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.district.entry", d.type(),
+                    d.dim().location(), d.center().toShortString(), d.radius()), false);
+        }
+        return districts.size();
+    }
 
     private static int list(CommandContext<CommandSourceStack> ctx) {
         Map<String, Faction> factions = FactionManager.data(ctx.getSource().getServer()).factions();

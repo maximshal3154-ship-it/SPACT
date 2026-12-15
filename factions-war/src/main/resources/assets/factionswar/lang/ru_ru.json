@@ -71,5 +71,21 @@
   "commands.factionswar.buildings.entry": "  %s — %s @ %s",
   "commands.factionswar.buildings.state_done": "завершено",
   "commands.factionswar.buildings.state_progress": "%s/%s блоков поставлено",
-  "faction.building_completed": "Постройка завершена"
+  "faction.building_completed": "Постройка завершена",
+  "commands.factionswar.infra.header": "Инфраструктура %s: %s узлов, %s дорог",
+  "commands.factionswar.infra.node": "  узел %s (%s) @ %s",
+  "commands.factionswar.infra.edge": "  дорога %s: %s -> %s, уровень %s, %s/%s клеток, состояние %s%%, нагрузка %s",
+  "commands.factionswar.road.planned": "Дорога запланирована для %s (уровень %s); строители уложат её из блоков склада",
+  "commands.factionswar.road.no_path": "Путь для дороги не найден (лава, обрывы или слишком далеко).",
+  "commands.factionswar.road.exists": "Дорога между этими узлами уже существует.",
+  "commands.factionswar.road.disabled": "Дороги отключены в конфигурации.",
+  "commands.factionswar.road.bad_tier": "Неизвестный уровень дороги (trail | road | paved).",
+  "commands.factionswar.road.removed": "Дорога %s удалена из плана.",
+  "commands.factionswar.district.set": "Район %s задан в %s (радиус %s).",
+  "commands.factionswar.district.bad_type": "Неизвестный тип района. Типы: %s",
+  "commands.factionswar.district.header": "Районы (%s):",
+  "commands.factionswar.district.entry": "  %s @ %s %s (радиус %s)",
+  "faction.road_planned": "Запланирована дорога",
+  "faction.road_completed": "Дорога построена",
+  "faction.road_upgraded": "Дорога улучшена из-за высокой нагрузки"
 }

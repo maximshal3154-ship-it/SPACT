@@ -158,6 +158,26 @@ public final class FactionsWarConfig {
             .comment("Max stored chronicle events per world.")
             .defineInRange("chronicleLimit", 1000, 10, 100000);
 
+    public static final ModConfigSpec.BooleanValue ROADS_ENABLED = BUILDER
+            .comment("Builders physically lay planned roads from stored blocks (stage 9).")
+            .define("roadsEnabled", true);
+
+    public static final ModConfigSpec.ConfigValue<String> ROAD_TIER_BLOCKS = BUILDER
+            .comment("Vanilla block ids per road tier: trail, road, paved.")
+            .define("roadTierBlocks", "minecraft:coarse_dirt,minecraft:gravel,minecraft:cobblestone");
+
+    public static final ModConfigSpec.ConfigValue<String> ROAD_BRIDGE_BLOCK = BUILDER
+            .comment("Vanilla block used to bridge water cells.")
+            .define("roadBridgeBlock", "minecraft:oak_planks");
+
+    public static final ModConfigSpec.IntValue ROAD_UPGRADE_LOAD = BUILDER
+            .comment("Uses (NPC passes) that earn a road its next tier (spec 13.2).")
+            .defineInRange("roadUpgradeLoad", 64, 1, 1000000);
+
+    public static final ModConfigSpec.IntValue ROAD_REPAIR_SCAN = BUILDER
+            .comment("Road cells one upkeep pass verifies per edge.")
+            .defineInRange("roadRepairScan", 64, 8, 4096);
+
     public static final ModConfigSpec.BooleanValue DEBUG_LOGGING = BUILDER
             .comment("Verbose diagnostic logging.")
             .define("debugLogging", false);

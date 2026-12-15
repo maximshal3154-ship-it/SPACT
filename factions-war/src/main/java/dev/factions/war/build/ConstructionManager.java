@@ -239,6 +239,8 @@ public final class ConstructionManager {
         }
         site.markDone();
         LOG.info("[construction {} @ {}] completed", site.type(), site.origin());
+        worldData.infra().addNode(site.type() + "@" + site.origin().toShortString(),
+                site.dimension(), site.origin(), site.type().toUpperCase());
         BlockPos treasureAt = blueprint != null && blueprint.treasuryChestRel() != null
                 ? site.origin().offset(blueprint.treasuryChestRel()) : null;
         Faction faction = FactionManager.data(server).getFaction(site.factionId());
