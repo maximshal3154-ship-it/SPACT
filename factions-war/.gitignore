@@ -2,6 +2,8 @@
 /build/
 /out/
 /run/
+/logs/
 .idea/
 *.iml
 .vscode/
+*.log
