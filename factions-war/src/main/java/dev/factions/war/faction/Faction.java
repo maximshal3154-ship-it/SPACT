@@ -32,6 +32,8 @@ public class Faction {
     public static final String NBT_TREASURY_DIM = "treDim";
     public static final String NBT_TREASURY_POS = "trePos";
     public static final String NBT_CREATED = "created";
+    public static final String NBT_PLAYER_KING = "playerKing";
+    public static final String NBT_MODE = "mode";
 
     private final FactionId id;
     private String name;
@@ -54,6 +56,9 @@ public class Faction {
     private BlockPos treasuryPos;
 
     private long createdAt;
+
+    private boolean playerKing;
+    private GovernanceMode governanceMode = GovernanceMode.AUTONOMOUS;
 
     public Faction(FactionId id, String name, String description, int color, long createdAt) {
         this.id = Objects.requireNonNull(id, "id");
@@ -156,6 +161,23 @@ public class Faction {
         return createdAt;
     }
 
+    /** True when the leader is a real player who founded this state. */
+    public boolean isPlayerKingdom() {
+        return playerKing;
+    }
+
+    public void setPlayerKing(boolean playerKing) {
+        this.playerKing = playerKing;
+    }
+
+    public GovernanceMode governanceMode() {
+        return governanceMode == null ? GovernanceMode.AUTONOMOUS : governanceMode;
+    }
+
+    public void setGovernanceMode(GovernanceMode mode) {
+        this.governanceMode = mode == null ? GovernanceMode.AUTONOMOUS : mode;
+    }
+
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putString(NBT_ID, id.value());
         tag.putString(NBT_NAME, name);
@@ -180,6 +202,8 @@ public class Faction {
             tag.putLong(NBT_TREASURY_POS, treasuryPos.asLong());
         }
         tag.putLong(NBT_CREATED, createdAt);
+        tag.putBoolean(NBT_PLAYER_KING, playerKing);
+        tag.putString(NBT_MODE, governanceMode().name());
         return tag;
     }
 
@@ -195,6 +219,12 @@ public class Faction {
                     tag.contains(NBT_DESCRIPTION) ? tag.getString(NBT_DESCRIPTION) : "",
                     tag.getInt(NBT_COLOR),
                     tag.contains(NBT_CREATED) ? tag.getLong(NBT_CREATED) : 0L);
+            f.playerKing = tag.getBoolean(NBT_PLAYER_KING);
+            GovernanceMode parsed = GovernanceMode.parse(
+                    tag.contains(NBT_MODE) ? tag.getString(NBT_MODE) : null);
+            if (parsed != null) {
+                f.governanceMode = parsed;
+            }
             if (tag.hasUUID(NBT_LEADER)) {
                 f.leader = tag.getUUID(NBT_LEADER);
             }

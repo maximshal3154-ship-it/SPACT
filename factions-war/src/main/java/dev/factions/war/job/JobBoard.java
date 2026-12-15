@@ -28,6 +28,9 @@ public final class JobBoard {
     }
 
     private static void tickFaction(MinecraftServer server, FactionSaveData data, Faction faction) {
+        if (!faction.governanceMode().councilAllowed()) {
+            return;
+        }
         Map<JobType, Integer> current = new EnumMap<>(JobType.class);
         int npcMembers = 0;
         java.util.List<UUID> unassigned = new java.util.ArrayList<>();

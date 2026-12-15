@@ -42,6 +42,7 @@ public final class DiplomacyCouncil {
         Random random = new Random(now);
         List<String> ids = new ArrayList<>();
         data.factions().values().stream()
+                .filter(f -> f.governanceMode().councilAllowed())
                 .map(f -> f.id().value())
                 .sorted()
                 .forEach(ids::add);

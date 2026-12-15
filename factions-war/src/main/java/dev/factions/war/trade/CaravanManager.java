@@ -52,6 +52,9 @@ public final class CaravanManager {
             if (active >= cap) {
                 break;
             }
+            if (!from.governanceMode().councilAllowed()) {
+                continue;
+            }
             if (dispatchOne(server, data, from, now)) {
                 active++;
             }

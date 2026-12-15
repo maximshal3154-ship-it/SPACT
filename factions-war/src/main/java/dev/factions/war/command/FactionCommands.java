@@ -75,7 +75,19 @@ public final class FactionCommands {
                         .executes(ctx -> treasuryAudit(ctx, StringArgumentType.getString(ctx, "id")))
                         .then(Commands.literal("link")
                                 .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
-                                        .executes(FactionCommands::treasuryLink)))));
+                                        .executes(FactionCommands::treasuryLink)))
+                        .then(Commands.literal("withdraw")
+                                .then(Commands.argument("item", StringArgumentType.string())
+                                        .executes(ctx -> treasuryWithdraw(ctx,
+                                                StringArgumentType.getString(ctx, "id"),
+                                                StringArgumentType.getString(ctx, "item"), 1))
+                                        .then(Commands.argument("count", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
+                                                .executes(ctx -> treasuryWithdraw(ctx,
+                                                        StringArgumentType.getString(ctx, "id"),
+                                                        StringArgumentType.getString(ctx, "item"),
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "count"))))))
+                        .then(Commands.literal("deposit")
+                                .executes(ctx -> treasuryDeposit(ctx, StringArgumentType.getString(ctx, "id"))))));
         root.then(Commands.literal("storage")
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> storage(ctx, StringArgumentType.getString(ctx, "id")))
@@ -145,6 +157,20 @@ public final class FactionCommands {
         root.then(Commands.literal("army")
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> army(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("found")
+                .then(Commands.argument("name", StringArgumentType.greedyString())
+                        .executes(FactionCommands::found)));
+        root.then(Commands.literal("mode")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .then(Commands.argument("mode", StringArgumentType.string())
+                                .executes(ctx -> mode(ctx,
+                                        StringArgumentType.getString(ctx, "id"),
+                                        StringArgumentType.getString(ctx, "mode"))))));
+        root.then(Commands.literal("capital")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .then(Commands.literal("set")
+                                .executes(ctx -> capitalSet(ctx, StringArgumentType.getString(ctx, "id"))))));
+        root.then(orderNode());
 
         dispatcher.register(root);
     }
@@ -188,7 +214,53 @@ public final class FactionCommands {
                         .then(list));
     }
 
+    private static LiteralArgumentBuilder<CommandSourceStack> orderNode() {
+        return Commands.literal("order")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .then(Commands.literal("build")
+                                .then(Commands.argument("type", StringArgumentType.string())
+                                        .executes(ctx -> orderBuild(ctx,
+                                                StringArgumentType.getString(ctx, "id"),
+                                                StringArgumentType.getString(ctx, "type")))))
+                        .then(Commands.literal("war")
+                                .then(Commands.argument("other", StringArgumentType.string())
+                                        .executes(ctx -> orderDiplomacy(ctx,
+                                                StringArgumentType.getString(ctx, "id"),
+                                                StringArgumentType.getString(ctx, "other"), true))))
+                        .then(Commands.literal("peace")
+                                .then(Commands.argument("other", StringArgumentType.string())
+                                        .executes(ctx -> orderDiplomacy(ctx,
+                                                StringArgumentType.getString(ctx, "id"),
+                                                StringArgumentType.getString(ctx, "other"), false))))
+                        .then(Commands.literal("mobilize")
+                                .executes(ctx -> orderMobilize(ctx, StringArgumentType.getString(ctx, "id"), true)))
+                        .then(Commands.literal("demobilize")
+                                .executes(ctx -> orderMobilize(ctx, StringArgumentType.getString(ctx, "id"), false))));
+    }
+
     // --- helpers ------------------------------------------------------------
+
+    /**
+     * King authority check (spec 23): in a player kingdom only the king
+     * himself may withdraw from the treasury, move the capital or change
+     * governance. The console keeps full admin access.
+     */
+    private static boolean requireKing(CommandContext<CommandSourceStack> ctx, Faction f) {
+        if (!f.isPlayerKingdom()) {
+            return true;
+        }
+        ServerPlayer player;
+        try {
+            player = ctx.getSource().getPlayerOrException();
+        } catch (CommandSyntaxException e) {
+            return true;
+        }
+        if (f.leader() != null && !f.leader().equals(player.getUUID())) {
+            ctx.getSource().sendFailure(Component.translatable("commands.factionswar.king_only"));
+            return false;
+        }
+        return true;
+    }
 
     private static Faction requireFaction(CommandContext<CommandSourceStack> ctx, String id) {
         Faction f = FactionManager.data(ctx.getSource().getServer()).getFaction(id);
@@ -477,6 +549,8 @@ public final class FactionCommands {
                 f.members().size()), false);
         src.sendSuccess(() -> Component.translatable("commands.factionswar.info.leader",
                 f.leader() == null ? "—" : f.leader().toString()), false);
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.info.mode",
+                f.governanceMode().name().toLowerCase(), f.isPlayerKingdom()), false);
         src.sendSuccess(() -> Component.translatable("commands.factionswar.info.capital",
                 cap == null ? "—" : cap.toShortString()), false);
         src.sendSuccess(() -> Component.translatable("commands.factionswar.info.treasury",
@@ -609,6 +683,192 @@ public final class FactionCommands {
         }
         ctx.getSource().sendFailure(Component.translatable("commands.factionswar.treasury.not_container"));
         return 0;
+    }
+
+    private static int found(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        String name = StringArgumentType.getString(ctx, "name").trim();
+        CommandSourceStack src = ctx.getSource();
+        ServerPlayer player;
+        try {
+            player = src.getPlayerOrException();
+        } catch (CommandSyntaxException e) {
+            src.sendFailure(Component.translatable("commands.factionswar.found.player_required"));
+            return 0;
+        }
+        if (name.isBlank()) {
+            src.sendFailure(Component.translatable("commands.factionswar.bad_id", name));
+            return 0;
+        }
+        Faction faction = dev.factions.war.player.PlayerFactionManager.found(
+                src.getServer(), player, name);
+        if (faction == null) {
+            src.sendFailure(Component.translatable("commands.factionswar.found.failed", name));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.translatable("commands.factionswar.found.done",
+                faction.name(), faction.id().value()), true);
+        return 1;
+    }
+
+    private static int mode(CommandContext<CommandSourceStack> ctx, String id, String modeName) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null || !requireKing(ctx, f)) {
+            return 0;
+        }
+        dev.factions.war.faction.GovernanceMode mode =
+                dev.factions.war.faction.GovernanceMode.parse(modeName);
+        if (mode == null) {
+            ctx.getSource().sendFailure(Component.translatable(
+                    "commands.factionswar.mode.invalid", modeName));
+            return 0;
+        }
+        dev.factions.war.player.PlayerFactionManager.setMode(
+                ctx.getSource().getServer(), f, mode);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.mode.set", f.name(), mode.name().toLowerCase()), true);
+        return 1;
+    }
+
+    private static int capitalSet(CommandContext<CommandSourceStack> ctx, String id)
+            throws CommandSyntaxException {
+        Faction f = requireFaction(ctx, id);
+        if (f == null || !requireKing(ctx, f)) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        ServerPlayer player;
+        try {
+            player = src.getPlayerOrException();
+        } catch (CommandSyntaxException e) {
+            src.sendFailure(Component.translatable("commands.factionswar.found.player_required"));
+            return 0;
+        }
+        BlockPos pos = player.blockPosition();
+        dev.factions.war.player.PlayerFactionManager.moveCapital(
+                src.getServer(), f, player.serverLevel().dimension(), pos);
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.capital.set", f.name(), pos.toShortString()), true);
+        return 1;
+    }
+
+    private static int treasuryWithdraw(CommandContext<CommandSourceStack> ctx,
+                                        String id, String item, int count)
+            throws CommandSyntaxException {
+        Faction f = requireFaction(ctx, id);
+        if (f == null || !requireKing(ctx, f)) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        ServerPlayer player;
+        try {
+            player = src.getPlayerOrException();
+        } catch (CommandSyntaxException e) {
+            src.sendFailure(Component.translatable("commands.factionswar.found.player_required"));
+            return 0;
+        }
+        String itemId = item.contains(":") ? item : "minecraft:" + item;
+        int moved = TreasuryManager.withdraw(src.getServer(), f, itemId, count, player);
+        if (moved < 0) {
+            src.sendFailure(Component.translatable("commands.factionswar.treasury.unavailable"));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.treasury.withdrawn", moved, itemId), true);
+        return moved;
+    }
+
+    private static int treasuryDeposit(CommandContext<CommandSourceStack> ctx, String id)
+            throws CommandSyntaxException {
+        Faction f = requireFaction(ctx, id);
+        if (f == null || !requireKing(ctx, f)) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        ServerPlayer player;
+        try {
+            player = src.getPlayerOrException();
+        } catch (CommandSyntaxException e) {
+            src.sendFailure(Component.translatable("commands.factionswar.found.player_required"));
+            return 0;
+        }
+        int deposited = TreasuryManager.deposit(src.getServer(), f, player);
+        if (deposited < 0) {
+            src.sendFailure(Component.translatable("commands.factionswar.treasury.unavailable"));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.treasury.deposited", deposited), true);
+        return deposited;
+    }
+
+    private static int orderBuild(CommandContext<CommandSourceStack> ctx, String id, String type) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null || !requireKing(ctx, f)) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        dev.factions.war.player.PlayerFactionManager.chronicleOrder(
+                src.getServer(), f, "build", type);
+        String result = dev.factions.war.build.ConstructionManager.startProject(
+                src.getServer(), f, FactionManager.data(src.getServer()).getOrCreateWorldData(id), type);
+        if (dev.factions.war.build.ConstructionManager.STARTED.equals(result)) {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.order.build", f.name(), type), true);
+            return 1;
+        }
+        src.sendFailure(Component.translatable("commands.factionswar.build." + result, type));
+        return 0;
+    }
+
+    private static int orderDiplomacy(CommandContext<CommandSourceStack> ctx,
+                                      String id, String other, boolean war) {
+        Faction f = requireFaction(ctx, id);
+        Faction target = requireFaction(ctx, other);
+        if (f == null || target == null || !requireKing(ctx, f)) {
+            return 0;
+        }
+        if (f.id().value().equals(target.id().value())) {
+            ctx.getSource().sendFailure(Component.translatable(
+                    "commands.factionswar.order.self"));
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        if (war) {
+            dev.factions.war.player.PlayerFactionManager.chronicleOrder(
+                    src.getServer(), f, "war", other);
+            dev.factions.war.diplomacy.DiplomacyOps.set(FactionManager.data(src.getServer()),
+                    id, other, -100, src.getServer().overworld().getGameTime());
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.order.war", f.name(), target.name()), true);
+        } else {
+            dev.factions.war.player.PlayerFactionManager.chronicleOrder(
+                    src.getServer(), f, "peace", other);
+            dev.factions.war.diplomacy.DiplomacyOps.set(FactionManager.data(src.getServer()),
+                    id, other, 0, src.getServer().overworld().getGameTime());
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.order.peace", f.name(), target.name()), true);
+        }
+        return 1;
+    }
+
+    private static int orderMobilize(CommandContext<CommandSourceStack> ctx, String id, boolean mobilize) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null || !requireKing(ctx, f)) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        dev.factions.war.player.PlayerFactionManager.chronicleOrder(
+                src.getServer(), f, mobilize ? "mobilize" : "demobilize", "");
+        if (mobilize) {
+            int size = dev.factions.war.military.MobilizationManager.mobilizeOnce(src.getServer(), f);
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.mobilized", f.name(), size), true);
+        } else {
+            int size = dev.factions.war.military.MobilizationManager.demobilize(src.getServer(), f);
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.demobilized", f.name(), size), true);
+        }
+        return 1;
     }
 
     private static int treasuryAudit(CommandContext<CommandSourceStack> ctx, String id) {

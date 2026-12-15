@@ -48,7 +48,7 @@ public final class MobilizationManager {
         factions.sort(java.util.Comparator.comparing(f -> f.id().value()));
         for (Faction faction : factions) {
             FactionWorldData worldData = data.getWorldData(faction.id().value());
-            if (worldData == null) {
+            if (worldData == null || !faction.governanceMode().councilAllowed()) {
                 continue;
             }
             if (atWar(data, faction.id().value())) {
