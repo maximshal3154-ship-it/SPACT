@@ -41,6 +41,7 @@ public class FactionWorldData {
             new dev.factions.war.infra.InfrastructureGraph();
     private final List<dev.factions.war.infra.District> districts = new ArrayList<>();
     private final List<dev.factions.war.trade.Caravan> caravans = new ArrayList<>();
+    private final List<dev.factions.war.military.MilitiaMember> militia = new ArrayList<>();
     private int pendingProducerPay = 0;
     @Nullable
     private Runnable dirtyHook = null;
@@ -323,6 +324,34 @@ public class FactionWorldData {
     }
 
     @Nullable
+    // --- militia roster (spec 17.1) --------------------------------------------
+
+    public void addMilitia(dev.factions.war.military.MilitiaMember member) {
+        militia.removeIf(m -> m.uuid().equals(member.uuid()));
+        militia.add(member);
+        setDirtyInternal();
+    }
+
+    public void removeMilitia(dev.factions.war.military.MilitiaMember member) {
+        if (militia.remove(member)) {
+            setDirtyInternal();
+        }
+    }
+
+    @Nullable
+    public dev.factions.war.military.MilitiaMember militiaOf(UUID member) {
+        for (dev.factions.war.military.MilitiaMember m : militia) {
+            if (m.uuid().equals(member)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    public List<dev.factions.war.military.MilitiaMember> militia() {
+        return Collections.unmodifiableList(militia);
+    }
+
     public dev.factions.war.trade.Caravan caravanOfCarrier(UUID carrier) {
         for (dev.factions.war.trade.Caravan c : caravans) {
             if (c.carrier().equals(carrier)) {
@@ -443,6 +472,11 @@ public class FactionWorldData {
             caravanTags.add(c.save(registries));
         }
         tag.put("caravans", caravanTags);
+        ListTag militiaTags = new ListTag();
+        for (dev.factions.war.military.MilitiaMember m : militia) {
+            militiaTags.add(m.save(new CompoundTag()));
+        }
+        tag.put("militia", militiaTags);
         tag.putInt("pendingPay", pendingProducerPay);
         return tag;
     }
@@ -540,6 +574,14 @@ public class FactionWorldData {
                     dev.factions.war.trade.Caravan.load(caravanTags.getCompound(i), registries);
             if (c != null) {
                 data.caravans.add(c);
+            }
+        }
+        ListTag militiaTags = tag.getList("militia", Tag.TAG_COMPOUND);
+        for (int i = 0; i < militiaTags.size(); i++) {
+            dev.factions.war.military.MilitiaMember m =
+                    dev.factions.war.military.MilitiaMember.load(militiaTags.getCompound(i));
+            if (m != null) {
+                data.militia.add(m);
             }
         }
         data.pendingProducerPay = Math.max(0, tag.getInt("pendingPay"));

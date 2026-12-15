@@ -95,5 +95,17 @@
   "faction.caravan_dispatched": "A caravan left for a trade partner",
   "faction.caravan_delivered": "A caravan delivered goods and received payment",
   "faction.caravan_returned": "A caravan returned home with revenue",
-  "faction.caravan_lost": "A caravan was lost on the route"
+  "faction.caravan_lost": "A caravan was lost on the route",
+  "commands.factionswar.relations.header": "Relations of %s: %s",
+  "commands.factionswar.relations.entry": "  %s: %s (%s)",
+  "commands.factionswar.militia.header": "Militia of %s: %s",
+  "commands.factionswar.militia.entry": "  %s: was %s, now %s",
+  "commands.factionswar.mobilized": "Faction %s mobilized %s members",
+  "commands.factionswar.demobilized": "Faction %s released %s militia members",
+  "faction.peace_offer": "A faction sued for peace",
+  "faction.diplomatic_gift": "A diplomatic gift of real iron was delivered",
+  "faction.alliance": "An alliance was formed",
+  "faction.alliance_ended": "An alliance was dissolved",
+  "faction.mobilized": "Militia took real weapons from the storages",
+  "faction.demobilized": "Militia returned weapons and prior professions"
 }

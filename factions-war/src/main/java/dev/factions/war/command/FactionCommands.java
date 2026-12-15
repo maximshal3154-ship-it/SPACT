@@ -130,6 +130,18 @@ public final class FactionCommands {
                 .then(Commands.literal("list")
                         .then(Commands.argument("id", StringArgumentType.string())
                                 .executes(ctx -> caravanList(ctx, StringArgumentType.getString(ctx, "id"))))));
+        root.then(Commands.literal("relations")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> relations(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("militia")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> militiaList(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("mobilize")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> mobilize(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("demobilize")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> demobilize(ctx, StringArgumentType.getString(ctx, "id")))));
 
         dispatcher.register(root);
     }
@@ -230,6 +242,69 @@ public final class FactionCommands {
                     c.state().name().toLowerCase(), c.delivered(), c.paidMinor()), false);
         }
         return caravans.size();
+    }
+
+    private static int relations(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        java.util.Map<String, Integer> rels = FactionManager.data(src.getServer())
+                .diplomacy().relationsOf(id);
+        java.util.List<String> others = new java.util.ArrayList<>(rels.keySet());
+        java.util.Collections.sort(others);
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.relations.header", f.name(), others.size()), false);
+        for (String other : others) {
+            int rel = rels.get(other);
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.relations.entry", other, rel,
+                    dev.factions.war.diplomacy.DiplomacyState.of(rel).name()), false);
+        }
+        return others.size();
+    }
+
+    private static int militiaList(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        CommandSourceStack src = ctx.getSource();
+        java.util.List<dev.factions.war.military.MilitiaMember> roster = FactionManager.data(src.getServer())
+                .getOrCreateWorldData(id).militia();
+        src.sendSuccess(() -> Component.translatable(
+                "commands.factionswar.militia.header", f.name(), roster.size()), false);
+        for (dev.factions.war.military.MilitiaMember m : roster) {
+            src.sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.militia.entry",
+                    m.uuid().toString().substring(0, 8), m.priorProfession(), m.klass()), false);
+        }
+        return roster.size();
+    }
+
+    private static int mobilize(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        int size = dev.factions.war.military.MobilizationManager.mobilizeOnce(
+                ctx.getSource().getServer(), f);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.mobilized", f.name(), size), true);
+        return 1;
+    }
+
+    private static int demobilize(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        int size = dev.factions.war.military.MobilizationManager.demobilize(
+                ctx.getSource().getServer(), f);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.demobilized", f.name(), size), true);
+        return 1;
     }
 
     private static int infraShow(CommandContext<CommandSourceStack> ctx, String id) {

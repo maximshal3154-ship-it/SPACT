@@ -369,6 +369,7 @@ public class NpcBrain {
                 case SMITH -> new dev.factions.war.work.SmeltSession();
                 case BUILDER -> newSessionForBuilder(worldData, level, mob);
                 case CARRIER -> new dev.factions.war.trade.CaravanSession();
+                case ARCHER, SOLDIER -> new dev.factions.war.military.GarrisonSession();
                 default -> null;
             };
             sessionJob = job;

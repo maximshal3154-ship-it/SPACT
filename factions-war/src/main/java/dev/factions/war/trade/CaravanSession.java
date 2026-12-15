@@ -187,12 +187,16 @@ public class CaravanSession implements WorkSession {
         }
         if (c.delivered() > 0 && (c.paidMinor() >= c.delivered() * c.pricePerUnit()
                 || payAttempts >= 8)) {
-            FactionSaveData.get(server).addChronicleEvent(new ChronicleEvent(
+            FactionSaveData data = FactionSaveData.get(server);
+            data.addChronicleEvent(new ChronicleEvent(
                     server.overworld().getGameTime(),
                     ChronicleEvent.TYPE_CARAVAN,
                     "faction.caravan_delivered",
                     List.of(c.fromFaction(), c.toFaction()),
                     c.item() + " x" + c.delivered() + ", paid " + c.paidMinor()));
+            dev.factions.war.diplomacy.DiplomacyOps.adjust(data, c.fromFaction(), c.toFaction(),
+                    FactionsWarConfig.CARAVAN_TRADE_RELATION.get(),
+                    server.overworld().getGameTime());
             c.setState(Caravan.State.BACK);
             worldData.touch();
             phase = Phase.BACK;
@@ -297,12 +301,18 @@ public class CaravanSession implements WorkSession {
         }
         if (c != null) {
             if (level.getServer() != null) {
-                FactionSaveData.get(level.getServer()).addChronicleEvent(new ChronicleEvent(
+                FactionSaveData data = FactionSaveData.get(level.getServer());
+                data.addChronicleEvent(new ChronicleEvent(
                         level.getServer().overworld().getGameTime(),
                         ChronicleEvent.TYPE_CARAVAN,
                         "faction." + chronicleKey,
                         List.of(c.fromFaction(), c.toFaction()),
                         c.item() + " x" + (c.count() - c.delivered())));
+                if ("caravan_lost".equals(chronicleKey)) {
+                    dev.factions.war.diplomacy.DiplomacyOps.adjust(data, c.fromFaction(), c.toFaction(),
+                            -FactionsWarConfig.CARAVAN_LOST_RELATION.get(),
+                            level.getServer().overworld().getGameTime());
+                }
             }
             c.setState(Caravan.State.LOST);
             worldData.removeCaravan(c);
@@ -357,41 +367,7 @@ public class CaravanSession implements WorkSession {
                                    BlockPos near, int needed, List<ItemStack> payment) {
         List<BlockPos> storages = new ArrayList<>(destWorld.storagesIn(level.dimension()));
         storages.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(near)));
-        int taken = 0;
-        int[] denominations = {81, 9, 1};
-        for (int value : denominations) {
-            for (BlockPos pos : storages) {
-                if (taken >= needed) {
-                    break;
-                }
-                if (!(level.getBlockEntity(pos) instanceof Container container)) {
-                    continue;
-                }
-                for (int i = 0; i < container.getContainerSize() && taken < needed; i++) {
-                    ItemStack stack = container.getItem(i);
-                    if (stack.isEmpty()) {
-                        continue;
-                    }
-                    Currency currency = Currency.byItemId(NpcBrain.itemIdOf(stack)).orElse(null);
-                    if (currency == null || currency.scale() != Currency.MetalScale.IRON
-                            || currency.baseValue() != value) {
-                        continue;
-                    }
-                    int units = Math.min(stack.getCount(),
-                            (needed - taken) / value);
-                    if (units <= 0) {
-                        continue;
-                    }
-                    payment.add(stack.split(units));
-                    if (stack.isEmpty()) {
-                        container.setItem(i, ItemStack.EMPTY);
-                    }
-                    taken += units * value;
-                }
-                container.setChanged();
-            }
-        }
-        return taken;
+        return dev.factions.war.economy.CurrencyPayout.take(level, storages, needed, payment);
     }
 
     @Override

@@ -95,5 +95,17 @@
   "faction.caravan_dispatched": "Караван отправился к торговому партнёру",
   "faction.caravan_delivered": "Караван доставил товар и получил оплату",
   "faction.caravan_returned": "Караван вернулся домой с выручкой",
-  "faction.caravan_lost": "Караван потерян на маршруте"
+  "faction.caravan_lost": "Караван потерян на маршруте",
+  "commands.factionswar.relations.header": "Отношения %s: %s",
+  "commands.factionswar.relations.entry": "  %s: %s (%s)",
+  "commands.factionswar.militia.header": "Ополчение %s: %s",
+  "commands.factionswar.militia.entry": "  %s: было %s, стало %s",
+  "commands.factionswar.mobilized": "Фракция %s мобилизовала %s членов",
+  "commands.factionswar.demobilized": "Фракция %s распустила %s ополченцев",
+  "faction.peace_offer": "Фракция предложила мир",
+  "faction.diplomatic_gift": "Доставлен дипломатический подарок — настоящее железо",
+  "faction.alliance": "Заключён союз",
+  "faction.alliance_ended": "Союз расторгнут",
+  "faction.mobilized": "Ополчение взяло настоящее оружие со складов",
+  "faction.demobilized": "Ополчение вернуло оружие и прежние профессии"
 }

@@ -89,24 +89,14 @@ public final class FactionManager {
     }
 
     public static void declareWar(MinecraftServer server, Faction a, Faction b) {
-        FactionSaveData data = data(server);
-        data.diplomacy().setRelation(a.id().value(), b.id().value(), -100);
-        data.addChronicleEvent(new ChronicleEvent(
-                server.overworld().getGameTime(),
-                ChronicleEvent.TYPE_WAR_DECLARED,
-                "faction.war",
-                List.of(a.id().value(), b.id().value()),
-                ""));
+        dev.factions.war.diplomacy.DiplomacyOps.set(data(server),
+                a.id().value(), b.id().value(), -100,
+                server.overworld().getGameTime());
     }
 
     public static void makePeace(MinecraftServer server, Faction a, Faction b) {
-        FactionSaveData data = data(server);
-        data.diplomacy().setRelation(a.id().value(), b.id().value(), 0);
-        data.addChronicleEvent(new ChronicleEvent(
-                server.overworld().getGameTime(),
-                ChronicleEvent.TYPE_PEACE_MADE,
-                "faction.peace",
-                List.of(a.id().value(), b.id().value()),
-                ""));
+        dev.factions.war.diplomacy.DiplomacyOps.set(data(server),
+                a.id().value(), b.id().value(), 0,
+                server.overworld().getGameTime());
     }
 }

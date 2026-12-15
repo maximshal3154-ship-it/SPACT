@@ -38,6 +38,8 @@ public final class BrainManager {
     private static long infraCooldown = 1;
     private static long structureCooldown = 1;
     private static long caravanCooldown = 1;
+    private static long councilCooldown = 1;
+    private static long militiaCooldown = 1;
 
     private static final class Entry {
         final NpcBrain brain;
@@ -156,6 +158,16 @@ public final class BrainManager {
         if (--caravanCooldown <= 0) {
             caravanCooldown = Math.max(100, FactionsWarConfig.CARAVAN_INTERVAL.get());
             dev.factions.war.trade.CaravanManager.tick(server);
+        }
+
+        if (--councilCooldown <= 0) {
+            councilCooldown = dev.factions.war.diplomacy.DiplomacyCouncil.nextInterval();
+            dev.factions.war.diplomacy.DiplomacyCouncil.tick(server);
+        }
+
+        if (--militiaCooldown <= 0) {
+            militiaCooldown = Math.max(100, FactionsWarConfig.MILITIA_INTERVAL.get());
+            dev.factions.war.military.MobilizationManager.tick(server);
         }
     }
 

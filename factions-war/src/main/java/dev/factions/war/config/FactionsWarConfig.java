@@ -59,6 +59,42 @@ public final class FactionsWarConfig {
             .comment("Max distance (blocks) between storages a caravan serves.")
             .defineInRange("caravanMaxDistance", 256, 32, 4096);
 
+    public static final ModConfigSpec.IntValue DIPLO_INTERVAL = BUILDER
+            .comment("Ticks between autonomous diplomacy council passes (spec 15.1, 21).")
+            .defineInRange("diplomacyIntervalTicks", 1200, 100, 1728000);
+
+    public static final ModConfigSpec.IntValue DIPLO_GIFT_MINOR = BUILDER
+            .comment("Minor iron units in one diplomatic gift; taken from real storages.")
+            .defineInRange("diplomacyGiftMinor", 27, 0, 1728);
+
+    public static final ModConfigSpec.IntValue DIPLO_GIFT_RELATION = BUILDER
+            .comment("Relation gained per delivered diplomatic gift.")
+            .defineInRange("diplomacyGiftRelation", 6, 0, 100);
+
+    public static final ModConfigSpec.IntValue PEACE_OFFER_RELATION = BUILDER
+            .comment("Relation gained per autonomous peace offer in a prolonged war.")
+            .defineInRange("peaceOfferRelation", 25, 0, 100);
+
+    public static final ModConfigSpec.IntValue CARAVAN_TRADE_RELATION = BUILDER
+            .comment("Relation gained per completed caravan (trade partners grow closer).")
+            .defineInRange("caravanTradeRelation", 3, 0, 100);
+
+    public static final ModConfigSpec.IntValue CARAVAN_LOST_RELATION = BUILDER
+            .comment("Relation lost per caravan lost on the route.")
+            .defineInRange("caravanLostRelation", 8, 0, 100);
+
+    public static final ModConfigSpec.BooleanValue MOBILIZATION_ENABLED = BUILDER
+            .comment("Autonomous militia mobilization while at war (spec 17.1).")
+            .define("mobilizationEnabled", true);
+
+    public static final ModConfigSpec.IntValue MOBILIZE_PERCENT = BUILDER
+            .comment("Percent of members mobilized as militia while at war.")
+            .defineInRange("mobilizePercent", 50, 0, 100);
+
+    public static final ModConfigSpec.IntValue MILITIA_INTERVAL = BUILDER
+            .comment("Ticks between mobilization/demobilization passes.")
+            .defineInRange("militiaIntervalTicks", 600, 100, 1728000);
+
     public static final ModConfigSpec.IntValue MAX_BUILD_PROJECTS = BUILDER
             .defineInRange("maxActiveBuildProjects", 8, 0, 128);
 
