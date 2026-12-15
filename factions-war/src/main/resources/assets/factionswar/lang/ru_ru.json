@@ -152,5 +152,7 @@
   "screen.factionswar.map.title": "Карта фракций",
   "screen.factionswar.economy.title": "Экономика — %s",
   "screen.factionswar.army.title": "Армия — %s",
-  "screen.factionswar.social.title": "Общество — %s"
+  "screen.factionswar.social.title": "Общество — %s",
+  "commands.factionswar.styles.header": "Архитектурные стили %s (%s):",
+  "commands.factionswar.styles.entry": "  %s — стены %s, акцент %s, крыша %s"
 }

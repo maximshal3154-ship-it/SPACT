@@ -146,6 +146,9 @@ public final class FactionCommands {
         root.then(Commands.literal("buildings")
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> buildings(ctx, StringArgumentType.getString(ctx, "id")))));
+        root.then(Commands.literal("styles")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> styles(ctx, StringArgumentType.getString(ctx, "id")))));
         root.then(Commands.literal("debug").executes(FactionCommands::debug));
         root.then(Commands.literal("infra")
                 .then(Commands.argument("id", StringArgumentType.string())
@@ -1325,6 +1328,23 @@ public final class FactionCommands {
         final String key = "commands.factionswar.build." + result;
         src.sendFailure(Component.translatable(key, type));
         return 0;
+    }
+
+    private static int styles(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        java.util.List<dev.factions.war.build.ArchStyle> styles =
+                dev.factions.war.build.ArchStyles.of(id);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.styles.header", f.name(), styles.size()), false);
+        for (dev.factions.war.build.ArchStyle s : styles) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.styles.entry",
+                    s.id(), s.wall(), s.accent(), s.roof()), false);
+        }
+        return styles.size();
     }
 
     private static int buildings(CommandContext<CommandSourceStack> ctx, String id) {

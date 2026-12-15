@@ -35,6 +35,12 @@ public final class Blueprints {
     }
 
     public static Blueprint byName(String type) {
+        if (type == null) {
+            return null;
+        }
+        if (type.contains("@")) {
+            return StyledBlueprints.parse(type);
+        }
         return switch (type.toLowerCase()) {
             case CASTLE -> castle();
             case TOWNHALL -> townhall();

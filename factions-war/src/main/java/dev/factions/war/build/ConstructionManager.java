@@ -59,11 +59,12 @@ public final class ConstructionManager {
         if (!FactionsWarConfig.CONSTRUCTION_ENABLED.get()) {
             return DISABLED;
         }
-        Blueprint blueprint = Blueprints.byName(type);
+        String resolved = resolveStyledType(worldData, faction, type);
+        Blueprint blueprint = Blueprints.byName(resolved);
         if (blueprint == null) {
             return UNKNOWN;
         }
-        if (worldData.activeSiteOfType(server.overworld().dimension(), type) != null) {
+        if (worldData.activeSiteOfType(server.overworld().dimension(), resolved) != null) {
             return EXISTS;
         }
         if (worldData.activeSiteCount() >= FactionsWarConfig.MAX_BUILD_PROJECTS.get()) {
@@ -99,6 +100,30 @@ public final class ConstructionManager {
         }
         var all = worldData.storagesIn(dim);
         return all.isEmpty() ? null : all.iterator().next();
+    }
+
+    /**
+     * Styled kinds resolve to a concrete faction architecture variant: each
+     * new project of a kind rotates through the faction's 4 arch styles
+     * (stage 19, spec 11.3), so a village mixes visually distinct buildings.
+     */
+    public static String resolveStyledType(FactionWorldData worldData, Faction faction,
+                                           String type) {
+        List<ArchStyle> styles = ArchStyles.of(faction.id().value());
+        if (StyledBlueprints.WALL.equals(type)) {
+            return StyledBlueprints.typeName(StyledBlueprints.WALL, styles.get(0), 0);
+        }
+        if (StyledBlueprints.isStyledKind(type)) {
+            int count = 0;
+            for (ConstructionSite s : worldData.sites()) {
+                if (s.type().equals(type) || s.type().startsWith(type + "@")) {
+                    count++;
+                }
+            }
+            int variant = count % styles.size();
+            return StyledBlueprints.typeName(type, styles.get(variant), variant);
+        }
+        return type;
     }
 
     /**
