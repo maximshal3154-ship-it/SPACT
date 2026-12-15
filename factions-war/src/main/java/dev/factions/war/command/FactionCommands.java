@@ -105,6 +105,9 @@ public final class FactionCommands {
                 .then(Commands.argument("target", net.minecraft.commands.arguments.EntityArgument.entity())
                         .executes(FactionCommands::npc)));
         root.then(Commands.literal("chronicle").executes(FactionCommands::chronicle));
+        root.then(Commands.literal("social")
+                .then(Commands.argument("id", StringArgumentType.string())
+                        .executes(ctx -> social(ctx, StringArgumentType.getString(ctx, "id")))));
         root.then(Commands.literal("families")
                 .then(Commands.argument("id", StringArgumentType.string())
                         .executes(ctx -> families(ctx, StringArgumentType.getString(ctx, "id")))));
@@ -1012,6 +1015,38 @@ public final class FactionCommands {
         src.sendSuccess(() -> Component.translatable(
                 "commands.factionswar.setjob.done", factionId, job.id()), true);
         return 1;
+    }
+
+    private static int social(CommandContext<CommandSourceStack> ctx, String id) {
+        Faction f = requireFaction(ctx, id);
+        if (f == null) {
+            return 0;
+        }
+        FactionSaveData data = FactionManager.data(ctx.getSource().getServer());
+        List<Integer> loyalties = new java.util.ArrayList<>();
+        List<Map.Entry<UUID, MemberProfile>> members = new java.util.ArrayList<>();
+        for (UUID member : f.members()) {
+            MemberProfile profile = data.getOrCreateProfile(member, id, 0L);
+            loyalties.add(profile.loyalty());
+            members.add(Map.entry(member, profile));
+        }
+        members.sort((x, y) -> Integer.compare(x.getValue().loyalty(), y.getValue().loyalty()));
+        int unrest = dev.factions.war.social.UnrestPolicy.unrest(loyalties);
+        int avg = loyalties.isEmpty() ? 100 : loyalties.stream().mapToInt(Integer::intValue).sum() / loyalties.size();
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.social.header",
+                f.name(), unrest, avg, f.unrestPasses()), false);
+        ctx.getSource().sendSuccess(() -> Component.translatable(
+                "commands.factionswar.social.dynasty",
+                f.dynasty().isEmpty() ? "-" : f.dynasty(),
+                f.leader() == null ? "-" : memberName(data, f.leader())), false);
+        for (Map.Entry<UUID, MemberProfile> e : members) {
+            ctx.getSource().sendSuccess(() -> Component.translatable(
+                    "commands.factionswar.social.entry",
+                    memberName(data, e.getKey()), e.getValue().loyalty(),
+                    e.getValue().profession()), false);
+        }
+        return members.size();
     }
 
     private static int families(CommandContext<CommandSourceStack> ctx, String id) {

@@ -34,6 +34,8 @@ public class Faction {
     public static final String NBT_CREATED = "created";
     public static final String NBT_PLAYER_KING = "playerKing";
     public static final String NBT_MODE = "mode";
+    public static final String NBT_DYNASTY = "dynasty";
+    public static final String NBT_UNREST_PASSES = "unrestPasses";
 
     private final FactionId id;
     private String name;
@@ -59,6 +61,8 @@ public class Faction {
 
     private boolean playerKing;
     private GovernanceMode governanceMode = GovernanceMode.AUTONOMOUS;
+    private String dynasty = "";
+    private int unrestPasses;
 
     public Faction(FactionId id, String name, String description, int color, long createdAt) {
         this.id = Objects.requireNonNull(id, "id");
@@ -178,6 +182,24 @@ public class Faction {
         this.governanceMode = mode == null ? GovernanceMode.AUTONOMOUS : mode;
     }
 
+    /** Ruling family name (spec 26); typically the leader's surname. */
+    public String dynasty() {
+        return dynasty == null ? "" : dynasty;
+    }
+
+    public void setDynasty(String dynasty) {
+        this.dynasty = dynasty == null ? "" : dynasty.trim();
+    }
+
+    /** Consecutive social passes with unrest above the revolt threshold. */
+    public int unrestPasses() {
+        return unrestPasses;
+    }
+
+    public void setUnrestPasses(int passes) {
+        this.unrestPasses = Math.max(0, passes);
+    }
+
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putString(NBT_ID, id.value());
         tag.putString(NBT_NAME, name);
@@ -204,6 +226,10 @@ public class Faction {
         tag.putLong(NBT_CREATED, createdAt);
         tag.putBoolean(NBT_PLAYER_KING, playerKing);
         tag.putString(NBT_MODE, governanceMode().name());
+        if (!dynasty().isEmpty()) {
+            tag.putString(NBT_DYNASTY, dynasty);
+        }
+        tag.putInt(NBT_UNREST_PASSES, unrestPasses);
         return tag;
     }
 
@@ -225,6 +251,8 @@ public class Faction {
             if (parsed != null) {
                 f.governanceMode = parsed;
             }
+            f.dynasty = tag.contains(NBT_DYNASTY) ? tag.getString(NBT_DYNASTY) : "";
+            f.unrestPasses = tag.contains(NBT_UNREST_PASSES) ? tag.getInt(NBT_UNREST_PASSES) : 0;
             if (tag.hasUUID(NBT_LEADER)) {
                 f.leader = tag.getUUID(NBT_LEADER);
             }

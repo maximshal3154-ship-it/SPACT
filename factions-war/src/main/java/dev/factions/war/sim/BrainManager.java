@@ -41,6 +41,7 @@ public final class BrainManager {
     private static long councilCooldown = 1;
     private static long militiaCooldown = 1;
     private static long battleCooldown = 1;
+    private static long socialCooldown = 1;
 
     private static final class Entry {
         final NpcBrain brain;
@@ -174,6 +175,11 @@ public final class BrainManager {
         if (--battleCooldown <= 0) {
             battleCooldown = dev.factions.war.military.BattleManager.nextInterval();
             dev.factions.war.military.BattleManager.tick(server);
+        }
+
+        if (--socialCooldown <= 0) {
+            socialCooldown = Math.max(100, FactionsWarConfig.SOCIAL_INTERVAL.get());
+            dev.factions.war.social.SocialManager.tick(server);
         }
     }
 

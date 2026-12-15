@@ -132,5 +132,10 @@
   "commands.factionswar.order.build": "The king ordered %s to build: %s",
   "commands.factionswar.order.war": "The king of %s declared war on %s",
   "commands.factionswar.order.peace": "The king of %s made peace with %s",
-  "commands.factionswar.order.self": "A state cannot declare war on or make peace with itself"
+  "commands.factionswar.order.self": "A state cannot declare war on or make peace with itself",
+  "faction.revolt": "Revolt: %s seceded from %s and declared war",
+  "faction.succession": "Succession: %s now rules %s (dynasty %s)",
+  "commands.factionswar.social.header": "Social state of %s: unrest %s%%, avg loyalty %s, unrest passes %s",
+  "commands.factionswar.social.dynasty": "  Dynasty: %s, leader: %s",
+  "commands.factionswar.social.entry": "  %s — loyalty %s, profession %s"
 }

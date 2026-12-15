@@ -33,6 +33,7 @@ public final class FactionsWar {
 
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.register(dev.factions.war.sim.BrainManager.class);
+        NeoForge.EVENT_BUS.register(dev.factions.war.social.SocialManager.class);
 
         LOGGER.info("Factions War core initialized (vanilla-content-only build)");
     }

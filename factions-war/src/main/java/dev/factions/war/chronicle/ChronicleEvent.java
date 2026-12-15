@@ -34,6 +34,7 @@ public record ChronicleEvent(
     public static final String TYPE_TREATY = "treaty";
     public static final String TYPE_MILITARY = "military";
     public static final String TYPE_BATTLE = "battle";
+    public static final String TYPE_SOCIAL = "social";
 
     public ChronicleEvent {
         participants = participants == null

@@ -262,6 +262,26 @@ public final class FactionsWarConfig {
             .comment("Radius (blocks) scanned around each anchor for functional blocks.")
             .defineInRange("structureScanRadius", 24, 4, 64);
 
+    public static final ModConfigSpec.BooleanValue SOCIAL_ENABLED = BUILDER
+            .comment("Social simulation: loyalty, unrest, revolts and succession (stage 16).")
+            .define("socialEnabled", true);
+
+    public static final ModConfigSpec.IntValue SOCIAL_INTERVAL = BUILDER
+            .comment("Ticks between social passes (loyalty and unrest updates).")
+            .defineInRange("socialIntervalTicks", 1200, 100, 1728000);
+
+    public static final ModConfigSpec.IntValue REVOLT_LOYALTY_THRESHOLD = BUILDER
+            .comment("Average faction loyalty below which unrest grows toward a revolt.")
+            .defineInRange("revoltLoyaltyThreshold", 25, 0, 100);
+
+    public static final ModConfigSpec.IntValue REVOLT_MIN_MEMBERS = BUILDER
+            .comment("Minimum members kept in the mother faction; a revolt also needs this + 2 total.")
+            .defineInRange("revoltMinMembers", 3, 1, 200);
+
+    public static final ModConfigSpec.BooleanValue SUCCESSION_ENABLED = BUILDER
+            .comment("NPC leader death passes rule to an heir (spec 21.2).")
+            .define("successionEnabled", true);
+
     public static final ModConfigSpec.BooleanValue DEBUG_LOGGING = BUILDER
             .comment("Verbose diagnostic logging.")
             .define("debugLogging", false);

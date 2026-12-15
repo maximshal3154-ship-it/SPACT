@@ -132,5 +132,10 @@
   "commands.factionswar.order.build": "Король приказал %s строить: %s",
   "commands.factionswar.order.war": "Король %s объявил войну государству %s",
   "commands.factionswar.order.peace": "Король %s заключил мир с %s",
-  "commands.factionswar.order.self": "Государство не может объявлять войну или заключать мир с самим собой"
+  "commands.factionswar.order.self": "Государство не может объявлять войну или заключать мир с самим собой",
+  "faction.revolt": "Восстание: %s отделились от %s и объявили войну",
+  "faction.succession": "Престолонаследие: %s теперь правит %s (династия %s)",
+  "commands.factionswar.social.header": "Социальное состояние %s: недовольство %s%%, средняя лояльность %s, проходов недовольства %s",
+  "commands.factionswar.social.dynasty": "  Династия: %s, лидер: %s",
+  "commands.factionswar.social.entry": "  %s — лояльность %s, профессия %s"
 }

@@ -39,6 +39,23 @@ public final class BattleManager {
     private static final Map<String, Battle> BATTLES = new HashMap<>();
     private static final Map<UUID, Long> RETREAT_ORDERS = new HashMap<>();
     private static final Map<String, Integer> SIEGE_PASSES = new HashMap<>();
+    /** Process-memory battle results consumed by the social pass (stage 16). */
+    private static final Map<String, Outcome> OUTCOMES = new HashMap<>();
+
+    /** A finished battle: fewer casualties wins; true = the side won. */
+    public record Outcome(long until, boolean won) {
+    }
+
+    /** Result of the faction's last finished battle, null when none is recent. */
+    @Nullable
+    public static Boolean recentOutcome(String factionId, long now) {
+        Outcome outcome = OUTCOMES.get(factionId);
+        if (outcome == null || now > outcome.until()) {
+            OUTCOMES.remove(factionId);
+            return null;
+        }
+        return outcome.won();
+    }
 
     public record BattleView(Battle battle, boolean firstSide, String opponent) {
     }
@@ -241,6 +258,12 @@ public final class BattleManager {
     private static void finish(FactionSaveData data, String key, String a, String b,
                                Battle battle, long now) {
         BATTLES.remove(key);
+        if (battle.casualtiesA() != battle.casualtiesB()) {
+            boolean aWon = battle.casualtiesA() < battle.casualtiesB();
+            long until = now + 12000;
+            OUTCOMES.put(a, new Outcome(until, aWon));
+            OUTCOMES.put(b, new Outcome(until, !aWon));
+        }
         data.addChronicleEvent(new ChronicleEvent(now, ChronicleEvent.TYPE_BATTLE,
                 "faction.battle_ended", List.of(a, b),
                 "A casualties " + battle.casualtiesA() + ", B casualties " + battle.casualtiesB()));

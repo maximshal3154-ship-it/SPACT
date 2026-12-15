@@ -21,6 +21,7 @@ public class MemberProfile {
     private final Map<String, Integer> skills = new HashMap<>();
     private final Map<String, Integer> traits = new HashMap<>();
     private long joinedAt;
+    private int loyalty = 70;
 
     public static final String SKILL_MINING = "mining";
     public static final String SKILL_FIGHTING = "fighting";
@@ -47,6 +48,10 @@ public class MemberProfile {
     @Nullable
     public String factionId() {
         return factionId.isEmpty() ? null : factionId;
+    }
+
+    public void setFactionId(String factionId) {
+        this.factionId = factionId == null ? "" : factionId;
     }
 
     /** Personal name (spec 22); may be blank until {@code NpcNames.ensure} runs. */
@@ -91,6 +96,15 @@ public class MemberProfile {
         return joinedAt;
     }
 
+    /** Social loyalty (spec 22, 25): 0..100, drives unrest and revolts. */
+    public int loyalty() {
+        return loyalty;
+    }
+
+    public void setLoyalty(int loyalty) {
+        this.loyalty = Math.max(0, Math.min(100, loyalty));
+    }
+
     public CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putString("faction", factionId);
@@ -103,6 +117,7 @@ public class MemberProfile {
         traits.forEach(tr::putInt);
         tag.put("traits", tr);
         tag.putLong("joined", joinedAt);
+        tag.putInt("loyalty", loyalty);
         return tag;
     }
 
@@ -125,6 +140,7 @@ public class MemberProfile {
                 p.traits.put(k, tr.getInt(k));
             }
         }
+        p.loyalty = tag.contains("loyalty") ? tag.getInt("loyalty") : 70;
         return p;
     }
 }
