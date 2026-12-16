@@ -45,6 +45,8 @@ public class FactionWorldData {
     private int pendingProducerPay = 0;
     private final dev.factions.war.remote.RemoteLedger remoteLedger =
             new dev.factions.war.remote.RemoteLedger();
+    private final dev.factions.war.scout.ScoutIntel scoutIntel =
+            new dev.factions.war.scout.ScoutIntel();
     @Nullable
     private net.minecraft.nbt.CompoundTag brainTag = null;
     private final java.util.Deque<String> brainTasks = new java.util.ArrayDeque<>();
@@ -113,6 +115,10 @@ public class FactionWorldData {
     }
 
     /** Deferred work while the settlement is unloaded (stage 17, spec 32). */
+    public dev.factions.war.scout.ScoutIntel scoutIntel() {
+        return scoutIntel;
+    }
+
     public dev.factions.war.remote.RemoteLedger remoteLedger() {
         return remoteLedger;
     }
@@ -550,6 +556,7 @@ public class FactionWorldData {
         tag.put("militia", militiaTags);
         tag.putInt("pendingPay", pendingProducerPay);
         tag.put("remote", remoteLedger.save(registries));
+        tag.put("intel", scoutIntel.save(registries));
         if (brainTag != null) {
             tag.put("brain", brainTag);
         }
@@ -676,6 +683,10 @@ public class FactionWorldData {
         data.pendingProducerPay = Math.max(0, tag.getInt("pendingPay"));
         if (tag.contains("remote")) {
             data.remoteLedger.copyFrom(dev.factions.war.remote.RemoteLedger.load(tag.getCompound("remote")));
+        if (tag.contains("intel")) {
+            data.scoutIntel.copyFrom(dev.factions.war.scout.ScoutIntel.load(
+                    tag.getCompound("intel"), registries));
+        }
         }
         if (tag.contains("brain")) {
             data.brainTag = tag.getCompound("brain").copy();

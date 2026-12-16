@@ -96,6 +96,17 @@ public final class VacancyModel {
             want.put(JobType.BUILDER, Math.min(2, builderSlots));
         }
 
+        // Stage 20.3/20.6 professions (spec 16: scouting, real food variety).
+        if (pop >= 4) {
+            want.put(JobType.SCOUT, 1); // every civilization keeps exploring
+        }
+        if (food < foodTarget && pop >= 3) {
+            want.put(JobType.HUNTER, 1); // hunger: hunt real animals
+        }
+        if (pop >= 6) {
+            want.put(JobType.FISHER, 1);
+        }
+
         Map<JobType, Integer> toAssign = new java.util.EnumMap<>(JobType.class);
         int totalAssigned = 0;
         for (JobType job : JobType.values()) {

@@ -370,6 +370,9 @@ public class NpcBrain {
                 case BUILDER -> newSessionForBuilder(worldData, level, mob);
                 case CARRIER -> new dev.factions.war.trade.CaravanSession();
                 case ARCHER, SOLDIER -> new dev.factions.war.military.GarrisonSession();
+                case SCOUT -> new dev.factions.war.work.ScoutSession();
+                case HUNTER -> new dev.factions.war.work.HuntSession();
+                case FISHER -> new dev.factions.war.work.FisherSession();
                 default -> null;
             };
             sessionJob = job;

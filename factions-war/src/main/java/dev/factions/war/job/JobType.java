@@ -13,7 +13,10 @@ public enum JobType {
     FARMER("farmer", 0, true),
     CARRIER("carrier", 1, false),
     ARCHER("archer", 3, false),
-    SOLDIER("soldier", 3, false);
+    SOLDIER("soldier", 3, false),
+    SCOUT("scout", 2, false),
+    HUNTER("hunter", 2, false),
+    FISHER("fisher", 1, false);
 
     private final String id;
     private final int wageMultiplier;
