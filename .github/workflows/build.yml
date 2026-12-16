@@ -1,0 +1,80 @@
+name: Factions War build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build Minecraft mod
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: factions-war
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Java 21 and Gradle cache
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            factions-war/**/*.gradle*
+            factions-war/gradle.properties
+            factions-war/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Verify Gradle Wrapper
+        run: |
+          set -o pipefail
+          mkdir -p ci-logs
+          ./gradlew --version 2>&1 | tee ci-logs/gradle-version.log
+
+      - name: Configure Gradle project
+        run: |
+          set -o pipefail
+          mkdir -p ci-logs
+          ./gradlew help --no-daemon 2>&1 | tee ci-logs/gradle-help.log
+
+      - name: Run tests
+        run: |
+          set -o pipefail
+          mkdir -p ci-logs
+          ./gradlew test --no-daemon 2>&1 | tee ci-logs/gradle-test.log
+
+      - name: Build mod JAR
+        run: |
+          set -o pipefail
+          mkdir -p ci-logs
+          ./gradlew build --no-daemon 2>&1 | tee ci-logs/gradle-build.log
+          jar_file="build/libs/factionswar-0.1.0.jar"
+          test -s "$jar_file"
+          printf 'JAR: %s\n' "$jar_file"
+          printf 'Size: %s bytes\n' "$(wc -c < "$jar_file")"
+          sha256sum "$jar_file"
+
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: factionswar-build-diagnostics
+          path: |
+            factions-war/ci-logs/
+            factions-war/build/reports/tests/test/**
+            factions-war/build/test-results/test/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload mod JAR
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: factionswar-0.1.0
+          path: factions-war/build/libs/factionswar-0.1.0.jar
+          if-no-files-found: error
+          retention-days: 14
