@@ -1,5 +1,6 @@
 package dev.factions.war.work;
 
+import dev.factions.war.ai.NpcMemory;
 import dev.factions.war.config.FactionsWarConfig;
 import dev.factions.war.faction.FactionWorldData;
 import dev.factions.war.infra.WorldProtection;
@@ -62,6 +63,12 @@ public class GatherSession implements WorkSession {
     private int progress;
     private int stuckTicks;
     private int idleTicks;
+    /** Ticks spent in the current work episode; drives the learning reward. */
+    private int episodeTicks;
+    /** Goods gathered in the current episode; reward basis, recorded once. */
+    private int episodeGoods;
+    /** True while an episode is open; prevents double reward for one task. */
+    private boolean episodeOpen;
 
     public GatherSession(ToolKind tool, boolean useDeposits, boolean replant,
                          Predicate<BlockState> targetPredicate, String skillId) {
@@ -120,20 +127,23 @@ public class GatherSession implements WorkSession {
      */
     public void tick(MinecraftServer server, ServerLevel level, Mob mob,
                      MemberProfile profile, List<ItemStack> carried, FactionWorldData worldData) {
+        if (episodeOpen) {
+            episodeTicks++;
+        }
         switch (phase) {
-            case SCAN -> doScan(level, mob, carried, worldData);
+            case SCAN -> doScan(level, mob, profile, carried, worldData);
             case GET_TOOL -> doGetTool(server, level, mob, worldData);
-            case GO -> doGo(mob);
+            case GO -> doGo(mob, profile);
             case WORK -> doWork(level, mob, profile, carried, worldData);
             case COLLECT -> doCollect(level, mob, carried);
-            case DELIVER -> doDeliver(server, level, mob, carried, worldData);
+            case DELIVER -> doDeliver(server, level, mob, profile, carried, worldData);
             case IDLE -> doIdle(mob);
         }
     }
 
     // --- SCAN ---------------------------------------------------------------
 
-    private void doScan(ServerLevel level, Mob mob, List<ItemStack> carried,
+    private void doScan(ServerLevel level, Mob mob, MemberProfile profile, List<ItemStack> carried,
                         FactionWorldData worldData) {
         if (target != null) {
             BlockState state = level.getBlockState(target);
@@ -145,7 +155,7 @@ public class GatherSession implements WorkSession {
         }
 
         if (useDeposits) {
-            BlockPos deposit = pickDeposit(level, mob, worldData);
+            BlockPos deposit = pickDeposit(level, mob, worldData, profile);
             if (deposit != null) {
                 target = deposit;
                 phase = Phase.GO;
@@ -208,9 +218,11 @@ public class GatherSession implements WorkSession {
     }
 
     @Nullable
-    private BlockPos pickDeposit(ServerLevel level, Mob mob, FactionWorldData worldData) {
+    private BlockPos pickDeposit(ServerLevel level, Mob mob, FactionWorldData worldData,
+                                 MemberProfile profile) {
+        String dim = level.dimension().location().toString();
         BlockPos best = null;
-        double bestDist = Double.MAX_VALUE;
+        float bestRank = 0f; // anything below 0 (dangerous) is never chosen
         for (BlockPos pos : worldData.depositsIn(level.dimension())) {
             BlockState state = level.isLoaded(pos) ? level.getBlockState(pos) : null;
             if (state == null || !targetPredicate.test(state)) {
@@ -218,8 +230,14 @@ public class GatherSession implements WorkSession {
                 continue;
             }
             double d = pos.distSqr(mob.blockPosition());
-            if (d < bestDist && d < 64.0 * 64.0) {
-                bestDist = d;
+            if (d > 64.0 * 64.0) {
+                continue;
+            }
+            boolean dangerous = profile.memory().isDangerous(dim, pos.getX(), pos.getY(), pos.getZ());
+            float learned = profile.memory().depositScore(dim, pos.getX(), pos.getY(), pos.getZ());
+            float rank = NpcMemory.rank(learned, d, dangerous);
+            if (best == null || rank > bestRank) {
+                bestRank = rank;
                 best = pos;
             }
         }
@@ -271,7 +289,7 @@ public class GatherSession implements WorkSession {
 
     // --- GO / WORK ----------------------------------------------------------
 
-    private void doGo(Mob mob) {
+    private void doGo(Mob mob, MemberProfile profile) {
         if (target == null) {
             phase = Phase.SCAN;
             return;
@@ -288,7 +306,7 @@ public class GatherSession implements WorkSession {
         if (!moving || mob.getNavigation().isDone()) {
             if (++stuckTicks >= 3) {
                 stuckTicks = 0;
-                abandonTarget();
+                abandonTarget(profile, mob.level(), "stuck");
             }
         } else {
             stuckTicks = 0;
@@ -298,11 +316,11 @@ public class GatherSession implements WorkSession {
     private void doWork(ServerLevel level, Mob mob, MemberProfile profile,
                         List<ItemStack> carried, FactionWorldData worldData) {
         if (target == null || !targetPredicate.test(level.getBlockState(target))) {
-            abandonTarget();
+            abandonTarget(profile, level, "target_gone");
             return;
         }
         if (tool == ToolKind.AXE && WorldProtection.protectedAt(level, target)) {
-            abandonTarget();
+            abandonTarget(profile, level, "protected");
             return;
         }
         if (!hasTool(mob)) {
@@ -320,7 +338,7 @@ public class GatherSession implements WorkSession {
             if (!moving || mob.getNavigation().isDone()) {
                 if (++stuckTicks >= 6) {
                     stuckTicks = 0;
-                    abandonTarget();
+                    abandonTarget(profile, level, "stuck");
                 }
             } else {
                 stuckTicks = 0;
@@ -347,6 +365,15 @@ public class GatherSession implements WorkSession {
             worldData.removeDeposit(level.dimension(), target);
         }
         profile.addSkill(skillId, 1);
+        // Learning (stage 20.2): a real successful break reinforces this spot.
+        if (!episodeOpen) {
+            episodeOpen = true;
+            episodeTicks = 0;
+            episodeGoods = 0;
+        }
+        episodeGoods++;
+        profile.memory().recordDepositOutcome(dimKey(level), target.getX(), target.getY(),
+                target.getZ(), 1.0f);
         phase = Phase.COLLECT;
         idleTicks = 0;
         if (replant && block instanceof CropBlock crop) {
@@ -410,14 +437,16 @@ public class GatherSession implements WorkSession {
     }
 
     private void doDeliver(MinecraftServer server, ServerLevel level, Mob mob,
-                           List<ItemStack> carried, FactionWorldData worldData) {
+                           MemberProfile profile, List<ItemStack> carried, FactionWorldData worldData) {
         if (carried.isEmpty()) {
+            finishEpisode(profile, true);
             phase = Phase.SCAN;
             return;
         }
         BlockPos storage = worldData.nearestStorage(level.dimension(), mob.blockPosition());
         if (storage == null) {
             GatherSession.dropCarried(level, mob, carried);
+            finishEpisode(profile, false);
             phase = Phase.IDLE;
             return;
         }
@@ -426,13 +455,35 @@ public class GatherSession implements WorkSession {
             if (++stuckTicks >= 6) {
                 stuckTicks = 0;
                 GatherSession.dropGoods(level, mob, carried);
+                finishEpisode(profile, false);
                 phase = Phase.IDLE;
             }
             return;
         }
         stuckTicks = 0;
         deliverCarried(server, level, mob, carried, worldData);
+        finishEpisode(profile, true);
+        profile.memory().recordEvent(NpcMemory.Event.KIND_SUCCESS,
+                dimKey(level), storage.getX(), storage.getY(), storage.getZ(), level.getGameTime());
         phase = Phase.SCAN;
+    }
+
+    /**
+     * Closes the current work episode exactly once and records its internal
+     * reward (stage 20.2): goods delivered relative to time spent. Reward is a
+     * learning signal only — no game currency or items involved.
+     */
+    private void finishEpisode(MemberProfile profile, boolean success) {
+        if (!episodeOpen) {
+            return; // nothing to reward; prevents double counting
+        }
+        episodeOpen = false;
+        float reward = success
+                ? Math.min(3f, episodeGoods / (1f + episodeTicks / 200f))
+                : -0.5f;
+        profile.memory().recordEpisode(skillId, success, reward);
+        episodeTicks = 0;
+        episodeGoods = 0;
     }
 
     /**
@@ -476,6 +527,36 @@ public class GatherSession implements WorkSession {
     private void abandonTarget() {
         target = null;
         phase = Phase.SCAN;
+    }
+
+    /**
+     * Abandon with learning (stage 20.2). "stuck" penalizes the spot (the NPC
+     * could have avoided it); "target_gone" is a mild neutral outcome;
+     * "protected" is an external constraint — no penalty, per the reward rules
+     * (never punish what the NPC cannot prevent).
+     */
+    private void abandonTarget(@Nullable MemberProfile profile, net.minecraft.world.level.Level level,
+                               String reason) {
+        if (profile != null && target != null) {
+            String dim = level.dimension().location().toString();
+            NpcMemory mem = profile.memory();
+            switch (reason) {
+                case "stuck" -> {
+                    mem.recordDepositOutcome(dim, target.getX(), target.getY(), target.getZ(), -1.0f);
+                    mem.recordEvent(NpcMemory.Event.KIND_STUCK, dim,
+                            target.getX(), target.getY(), target.getZ(), level.getGameTime());
+                }
+                case "target_gone" ->
+                        mem.recordDepositOutcome(dim, target.getX(), target.getY(), target.getZ(), -0.1f);
+                default -> { }
+            }
+        }
+        target = null;
+        phase = Phase.SCAN;
+    }
+
+    private static String dimKey(ServerLevel level) {
+        return level.dimension().location().toString();
     }
 
     @Nullable

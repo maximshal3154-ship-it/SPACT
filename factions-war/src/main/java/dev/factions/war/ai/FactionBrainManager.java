@@ -83,7 +83,16 @@ public final class FactionBrainManager {
         Integer prevAction = LAST_ACTION.get(id);
         FactionBrain.Snapshot prev = LAST.get(id);
         if (prevAction != null && prev != null) {
-            FactionBrain.learn(net, reward(prev, snapshot), prevAction);
+            // Aggregated NPC experience feeds the civilization brain (stage 20.2.2)
+            java.util.List<Float> rates = new java.util.ArrayList<>();
+            for (java.util.UUID member : faction.members()) {
+                dev.factions.war.member.MemberProfile p = data.getProfile(member);
+                if (p != null) {
+                    rates.add(p.memory().overallSuccessRate());
+                }
+            }
+            float workforce = FactionBrain.workforceTerm(FactionBrain.aggregateWorkforce(rates));
+            FactionBrain.learn(net, reward(prev, snapshot) + workforce, prevAction);
         }
 
         boolean taskExecuted = false;

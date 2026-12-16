@@ -168,4 +168,26 @@ public final class FactionBrain {
     private static float clamp(float v) {
         return Math.max(0f, Math.min(1f, v));
     }
+
+    /**
+     * Aggregated workforce experience term (stage 20.2.2): the civilization
+     * reward includes how successful its workers have become. Pure average of
+     * per-NPC overall success rates; individual profiles are never modified
+     * by this — the state only reads their experience.
+     */
+    public static float aggregateWorkforce(java.util.List<Float> memberSuccessRates) {
+        if (memberSuccessRates == null || memberSuccessRates.isEmpty()) {
+            return 0.5f;
+        }
+        float sum = 0f;
+        for (Float r : memberSuccessRates) {
+            sum += r == null ? 0.5f : r;
+        }
+        return Math.max(0f, Math.min(1f, sum / memberSuccessRates.size()));
+    }
+
+    /** Reward contribution of a skilled workforce: positive above 50% success. */
+    public static float workforceTerm(float avgSuccessRate) {
+        return (avgSuccessRate - 0.5f) * 0.2f;
+    }
 }

@@ -1,5 +1,6 @@
 package dev.factions.war.member;
 
+import dev.factions.war.ai.NpcMemory;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 
@@ -22,6 +23,7 @@ public class MemberProfile {
     private final Map<String, Integer> traits = new HashMap<>();
     private long joinedAt;
     private int loyalty = 70;
+    private NpcMemory memory = new NpcMemory();
 
     public static final String SKILL_MINING = "mining";
     public static final String SKILL_FIGHTING = "fighting";
@@ -105,6 +107,11 @@ public class MemberProfile {
         this.loyalty = Math.max(0, Math.min(100, loyalty));
     }
 
+    /** Individual learned memory (stage 20.2); persisted with the profile. */
+    public NpcMemory memory() {
+        return memory;
+    }
+
     public CompoundTag save(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putString("faction", factionId);
@@ -118,6 +125,7 @@ public class MemberProfile {
         tag.put("traits", tr);
         tag.putLong("joined", joinedAt);
         tag.putInt("loyalty", loyalty);
+        tag.put("memory", memory.save(registries));
         return tag;
     }
 
@@ -141,6 +149,10 @@ public class MemberProfile {
             }
         }
         p.loyalty = tag.contains("loyalty") ? tag.getInt("loyalty") : 70;
+        // Older saves without a memory subtag keep a fresh empty memory.
+        if (tag.contains("memory")) {
+            p.memory = NpcMemory.load(tag.getCompound("memory"), registries);
+        }
         return p;
     }
 }
